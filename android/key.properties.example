@@ -1,0 +1,6 @@
+# Copy to android/key.properties and keep that file outside source control.
+# Use an absolute path to the college-owned keystore.
+storeFile=C:/secure/path/campuskart-upload.jks
+storePassword=replace-outside-source-control
+keyAlias=campuskart-upload
+keyPassword=replace-outside-source-control

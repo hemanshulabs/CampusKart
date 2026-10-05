@@ -5,32 +5,51 @@ import '../../core/auth/campus_api_client.dart';
 import '../../core/catalog/catalog_category.dart';
 import '../../core/catalog/catalog_product.dart';
 import '../../core/config/app_theme.dart';
+import '../auth/sign_in_screen.dart';
+import 'data/staff_catalog_repository.dart';
+import 'domain/catalog_category_selection.dart';
+import 'domain/catalog_sort.dart';
 import 'product_details_screen.dart';
 
 class DiscoveryScreen extends StatefulWidget {
-  const DiscoveryScreen({super.key});
+  const DiscoveryScreen({
+    super.key,
+    this.initialQuery = '',
+    this.initialCategoryName,
+    this.repository,
+    this.sessionToken,
+  });
+
+  final String initialQuery;
+  final String? initialCategoryName;
+  final StaffCatalogRepository? repository;
+  final Future<String> Function()? sessionToken;
 
   @override
   State<DiscoveryScreen> createState() => _DiscoveryScreenState();
 }
 
 class _DiscoveryScreenState extends State<DiscoveryScreen> {
-  final CampusApiClient _apiClient = CampusApiClient();
+  late final StaffCatalogRepository _repository;
   final TextEditingController _searchController = TextEditingController();
   List<CatalogCategory> _categories = const [];
   List<CampusProduct> _products = const [];
   String? _selectedCategoryId;
   String _query = '';
-  String _sort = 'name';
+  CatalogSort _sort = CatalogSort.name;
   bool _loading = true;
   bool _loadingMore = false;
   bool _hasMore = true;
   String? _error;
   static const _pageSize = 24;
+  int _requestSequence = 0;
 
   @override
   void initState() {
     super.initState();
+    _repository = widget.repository ?? StaffCatalogRepository();
+    _query = widget.initialQuery.trim();
+    _searchController.text = _query;
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => _loadCatalog(reset: true),
     );
@@ -43,6 +62,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
   }
 
   Future<void> _loadCatalog({required bool reset}) async {
+    final request = ++_requestSequence;
     if (reset) {
       setState(() {
         _loading = true;
@@ -53,20 +73,43 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
     }
 
     try {
-      final auth = ClerkAuth.of(context, listen: false);
-      final token = (await auth.sessionToken()).jwt;
+      final sessionToken = widget.sessionToken;
+      final auth = sessionToken == null
+          ? ClerkAuth.of(context, listen: false)
+          : null;
+      final token = sessionToken != null
+          ? await sessionToken()
+          : (await auth!.sessionToken()).jwt;
       if (reset && _categories.isEmpty) {
-        _categories = await _apiClient.getCategories(token);
+        final categories = await _repository.categories(token);
+        if (!mounted || request != _requestSequence) return;
+        if (widget.initialCategoryName != null) {
+          _selectedCategoryId = catalogCategoryIdForName(
+            categories,
+            widget.initialCategoryName!,
+          );
+          if (_selectedCategoryId == null) {
+            setState(() {
+              _categories = const [];
+              _loading = false;
+              _hasMore = false;
+              _products = const [];
+              _error = 'This category is no longer available.';
+            });
+            return;
+          }
+        }
+        _categories = categories;
       }
       final offset = reset ? 0 : _products.length;
-      final products = await _apiClient.getProducts(
+      final products = await _repository.products(
         token,
         query: _query,
         categoryId: _selectedCategoryId,
         limit: _pageSize,
         offset: offset,
       );
-      if (!mounted) return;
+      if (!mounted || request != _requestSequence) return;
       setState(() {
         _products = reset ? products : [..._products, ...products];
         _hasMore = products.length == _pageSize;
@@ -75,11 +118,16 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
         _error = null;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || request != _requestSequence) return;
+      final message = error is CampusApiException && error.statusCode == 401
+          ? 'Your session has expired. Sign in again to browse the catalog.'
+          : error is CampusApiException
+          ? 'Catalog is temporarily unavailable. Retry when the service is ready.'
+          : 'You appear to be offline. Reconnect to campus Wi-Fi or the approved VPN, then retry.';
       setState(() {
         _loading = false;
         _loadingMore = false;
-        _error = 'Catalog unavailable. Check your connection and retry.';
+        _error = message;
       });
       debugPrint('CampusKart discovery load failed: $error');
     }
@@ -90,21 +138,16 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
     _loadCatalog(reset: true);
   }
 
-  List<CampusProduct> get _sortedProducts {
-    final products = [..._products];
-    products.sort((a, b) {
-      if (_sort == 'price') return a.priceMinor.compareTo(b.priceMinor);
-      if (_sort == 'stock') return b.stockQuantity.compareTo(a.stockQuantity);
-      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
-    });
-    return products;
-  }
+  List<CampusProduct> get _sortedProducts =>
+      sortCatalogProducts(_products, _sort);
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: KartColors.canvas,
-      appBar: AppBar(title: const Text('Campus catalog')),
+      appBar: AppBar(
+        title: Text(widget.initialCategoryName ?? 'Campus catalog'),
+      ),
       body: RefreshIndicator(
         onRefresh: () => _loadCatalog(reset: true),
         child: CustomScrollView(
@@ -116,7 +159,11 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
             if (_loading)
               const SliverFillRemaining(
                 hasScrollBody: false,
-                child: Center(child: CircularProgressIndicator()),
+                child: Center(
+                  child: CircularProgressIndicator(
+                    semanticsLabel: 'Loading catalog products',
+                  ),
+                ),
               )
             else if (_error != null)
               SliverFillRemaining(hasScrollBody: false, child: _buildError())
@@ -212,18 +259,27 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
             fontWeight: FontWeight.w600,
           ),
         ),
-        DropdownButtonHideUnderline(
-          child: DropdownButton<String>(
-            value: _sort,
-            isDense: true,
-            onChanged: (value) {
-              if (value != null) setState(() => _sort = value);
-            },
-            items: const [
-              DropdownMenuItem(value: 'name', child: Text('Name')),
-              DropdownMenuItem(value: 'price', child: Text('Price')),
-              DropdownMenuItem(value: 'stock', child: Text('Availability')),
-            ],
+        Semantics(
+          label: 'Sort catalog products by',
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<CatalogSort>(
+              value: _sort,
+              isDense: true,
+              onChanged: (value) {
+                if (value != null) setState(() => _sort = value);
+              },
+              items: const [
+                DropdownMenuItem(value: CatalogSort.name, child: Text('Name')),
+                DropdownMenuItem(
+                  value: CatalogSort.price,
+                  child: Text('Price'),
+                ),
+                DropdownMenuItem(
+                  value: CatalogSort.availability,
+                  child: Text('Availability'),
+                ),
+              ],
+            ),
           ),
         ),
       ],
@@ -242,7 +298,10 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
               ? const SizedBox(
                   width: 18,
                   height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    semanticsLabel: 'Loading more products',
+                  ),
                 )
               : const Text('Load more products'),
         ),
@@ -250,13 +309,47 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
     );
   }
 
-  Widget _buildError() => Center(
-    child: FilledButton.tonalIcon(
-      onPressed: () => _loadCatalog(reset: true),
-      icon: const Icon(Icons.refresh_rounded),
-      label: Text(_error!),
-    ),
-  );
+  Widget _buildError() {
+    final isExpired = _error!.contains('session has expired');
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              isExpired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
+              size: 48,
+              color: KartColors.muted,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              _error!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: KartColors.muted, height: 1.4),
+            ),
+            const SizedBox(height: 20),
+            FilledButton.tonalIcon(
+              onPressed: isExpired
+                  ? () async {
+                      await ClerkAuth.of(context, listen: false).signOut();
+                      if (!mounted) return;
+                      Navigator.of(context).pushAndRemoveUntil(
+                        MaterialPageRoute(builder: (_) => const SignInScreen()),
+                        (route) => false,
+                      );
+                    }
+                  : () => _loadCatalog(reset: true),
+              icon: Icon(
+                isExpired ? Icons.login_rounded : Icons.refresh_rounded,
+              ),
+              label: Text(isExpired ? 'Sign in' : 'Retry'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget _buildEmpty() => const Center(
     child: Padding(
@@ -300,14 +393,19 @@ class _ProductCard extends StatelessWidget {
                           Icons.shopping_basket_outlined,
                           size: 44,
                           color: KartColors.muted,
+                          semanticLabel: 'No product image',
                         ),
                       )
                     : Image.network(
                         product.imageUrl!,
                         fit: BoxFit.cover,
+                        semanticLabel: 'Product image for ${product.name}',
                         errorBuilder: (context, error, stackTrace) =>
                             const Center(
-                              child: Icon(Icons.broken_image_outlined),
+                              child: Icon(
+                                Icons.broken_image_outlined,
+                                semanticLabel: 'Failed to load product image',
+                              ),
                             ),
                       ),
               ),
@@ -332,16 +430,21 @@ class _ProductCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 5),
-                  Text(
-                    inStock
-                        ? '${product.stockQuantity} available'
-                        : 'Out of stock',
-                    style: TextStyle(
-                      color: inStock
-                          ? Colors.green.shade700
-                          : KartColors.primary,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
+                  Semantics(
+                    label: inStock
+                        ? 'Stock status: ${product.stockQuantity} available'
+                        : 'Stock status: Out of stock',
+                    child: Text(
+                      inStock
+                          ? '${product.stockQuantity} available'
+                          : 'Out of stock',
+                      style: TextStyle(
+                        color: inStock
+                            ? Colors.green.shade700
+                            : KartColors.primary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ],

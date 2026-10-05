@@ -174,3 +174,20 @@ CREATE TABLE IF NOT EXISTS order_notifications (
 
 CREATE INDEX IF NOT EXISTS order_notifications_user_idx
   ON order_notifications (clerk_user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS support_requests (
+  id TEXT PRIMARY KEY,
+  reference TEXT NOT NULL UNIQUE,
+  clerk_user_id TEXT NOT NULL REFERENCES campus_accounts(clerk_user_id),
+  order_id TEXT NOT NULL REFERENCES orders(id),
+  issue_type TEXT NOT NULL CHECK (issue_type IN ('missing_item', 'wrong_item', 'quality_issue', 'other')),
+  message TEXT NOT NULL CHECK (char_length(message) BETWEEN 10 AND 1000),
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'resolved')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS support_requests_user_idx
+  ON support_requests (clerk_user_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS support_requests_status_idx
+  ON support_requests (status, created_at DESC);

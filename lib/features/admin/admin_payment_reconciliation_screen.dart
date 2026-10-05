@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/admin/campus_reconciliation_payment.dart';
 import '../../core/auth/campus_api_client.dart';
 import '../../core/config/app_theme.dart';
+import 'data/admin_payment_repository.dart';
 
 class AdminPaymentReconciliationScreen extends StatefulWidget {
   const AdminPaymentReconciliationScreen({super.key});
@@ -13,7 +14,7 @@ class AdminPaymentReconciliationScreen extends StatefulWidget {
 
 class _AdminPaymentReconciliationScreenState
     extends State<AdminPaymentReconciliationScreen> {
-  final _api = CampusApiClient();
+  final _repository = AdminPaymentRepository();
   List<CampusReconciliationPayment> _records = const [];
   String _filter = 'all';
   bool _loading = true;
@@ -32,7 +33,7 @@ class _AdminPaymentReconciliationScreenState
       _error = null;
     });
     try {
-      final records = await _api.getReconciliationPayments(
+      final records = await _repository.list(
         await _token(),
         status: _filter == 'all' ? null : _filter,
       );
@@ -55,6 +56,7 @@ class _AdminPaymentReconciliationScreenState
     var status = record.status;
     final reference = TextEditingController(text: record.reference);
     final reason = TextEditingController();
+    var saving = false;
     final result = await showDialog<CampusReconciliationPayment>(
       context: context,
       builder: (context) => StatefulBuilder(
@@ -72,11 +74,14 @@ class _AdminPaymentReconciliationScreenState
                   DropdownMenuItem(value: 'refunded', child: Text('Refunded')),
                   DropdownMenuItem(value: 'failed', child: Text('Failed')),
                 ],
-                onChanged: (value) => setDialogState(() => status = value!),
+                onChanged: saving
+                    ? null
+                    : (value) => setDialogState(() => status = value!),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: reference,
+                enabled: !saving,
                 decoration: const InputDecoration(
                   labelText: 'Settlement/reference',
                 ),
@@ -84,45 +89,62 @@ class _AdminPaymentReconciliationScreenState
               const SizedBox(height: 12),
               TextField(
                 controller: reason,
+                enabled: !saving,
                 minLines: 2,
                 maxLines: 3,
-                decoration: const InputDecoration(labelText: 'Audit reason'),
+                decoration: const InputDecoration(
+                  labelText: 'Audit reason',
+                  helperText: 'Required and recorded in audit log (min 3 chars).',
+                ),
               ),
             ],
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: saving ? null : () => Navigator.pop(context),
               child: const Text('Cancel'),
             ),
             FilledButton(
-              onPressed: () async {
-                if (reason.text.trim().length < 3) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Enter an audit reason.')),
-                  );
-                  return;
-                }
-                try {
-                  final updated = await _api.updateReconciliationPayment(
-                    await _token(),
-                    record.orderId,
-                    status: status,
-                    reference: reference.text.trim(),
-                    reason: reason.text.trim(),
-                  );
-                  if (context.mounted) {
-                    Navigator.pop(context, updated);
-                  }
-                } on CampusApiException catch (error) {
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(
-                      context,
-                    ).showSnackBar(SnackBar(content: Text(error.message)));
-                  }
-                }
-              },
-              child: const Text('Save record'),
+              onPressed: saving
+                  ? null
+                  : () async {
+                      if (reason.text.trim().length < 3) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Enter an audit reason.')),
+                        );
+                        return;
+                      }
+                      setDialogState(() => saving = true);
+                      try {
+                        final updated = await _repository.update(
+                          await _token(),
+                          record.orderId,
+                          status: status,
+                          reference: reference.text.trim(),
+                          reason: reason.text.trim(),
+                        );
+                        if (context.mounted) {
+                          Navigator.pop(context, updated);
+                        }
+                      } on CampusApiException catch (error) {
+                        if (context.mounted) {
+                          setDialogState(() => saving = false);
+                          ScaffoldMessenger.of(
+                            context,
+                          ).showSnackBar(SnackBar(content: Text(error.message)));
+                        }
+                      }
+                    },
+              child: saving
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        semanticsLabel: 'Saving payment record',
+                      ),
+                    )
+                  : const Text('Save record'),
             ),
           ],
         ),
@@ -152,19 +174,27 @@ class _AdminPaymentReconciliationScreenState
         ),
       ],
     ),
-    body: _loading
-        ? const Center(child: CircularProgressIndicator())
-        : _error != null
-        ? Center(
-            child: FilledButton.tonalIcon(
-              onPressed: _load,
-              icon: const Icon(Icons.refresh_rounded),
-              label: Text(_error!),
-            ),
-          )
-        : RefreshIndicator(
-            onRefresh: _load,
-            child: ListView(
+    body: RefreshIndicator(
+      onRefresh: _load,
+      child: _loading
+          ? const Center(child: CircularProgressIndicator(semanticsLabel: 'Loading payment records'))
+          : _error != null
+          ? CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Center(
+                    child: FilledButton.tonalIcon(
+                      onPressed: _load,
+                      icon: const Icon(Icons.refresh_rounded),
+                      label: Text(_error!),
+                    ),
+                  ),
+                ),
+              ],
+            )
+          : ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(16),
               children: [
@@ -252,10 +282,13 @@ class _AdminPaymentReconciliationScreenState
       onTap: () => _edit(record),
     ),
   );
-  Widget _chip(String status) => Chip(
-    label: Text(_label(status)),
-    backgroundColor: _color(status).withValues(alpha: .12),
-    labelStyle: TextStyle(color: _color(status), fontWeight: FontWeight.w700),
+  Widget _chip(String status) => Semantics(
+    label: 'Payment status: ${_label(status)}',
+    child: Chip(
+      label: Text(_label(status)),
+      backgroundColor: _color(status).withValues(alpha: .12),
+      labelStyle: TextStyle(color: _color(status), fontWeight: FontWeight.w700),
+    ),
   );
   Color _color(String status) => switch (status) {
     'paid' => const Color(0xFF17634A),

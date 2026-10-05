@@ -8,9 +8,13 @@ import '../../core/config/runtime_config.dart';
 import 'access_information_screen.dart';
 import 'access_restricted_screen.dart';
 import 'authenticated_session_gate.dart';
+import 'data/campus_account_repository.dart';
 
 class SignInScreen extends StatefulWidget {
-  const SignInScreen({super.key});
+  const SignInScreen({super.key, this.workspaceLabel});
+
+  /// Entry-point context only. Authorization always comes from `/me`.
+  final String? workspaceLabel;
 
   @override
   State<SignInScreen> createState() => _SignInScreenState();
@@ -19,7 +23,7 @@ class SignInScreen extends StatefulWidget {
 class _SignInScreenState extends State<SignInScreen> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
-  final CampusApiClient _apiClient = CampusApiClient();
+  final CampusAccountRepository _repository = CampusAccountRepository();
   bool _obscurePassword = true;
   bool _isLoading = false;
 
@@ -59,7 +63,7 @@ class _SignInScreenState extends State<SignInScreen> {
       await _completeSecondFactorIfRequired(auth);
 
       final sessionToken = await _readSessionToken(auth);
-      await _apiClient.getCurrentAccount(sessionToken);
+      await _repository.current(sessionToken);
       if (!mounted) return;
 
       Navigator.pushReplacement(
@@ -257,8 +261,10 @@ class _SignInScreenState extends State<SignInScreen> {
                 ),
               ),
               const SizedBox(height: 24),
-              const Text(
-                'CampusKart sign in',
+              Text(
+                widget.workspaceLabel == null
+                    ? 'CampusKart sign in'
+                    : '${widget.workspaceLabel} sign in',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 24,
@@ -302,6 +308,9 @@ class _SignInScreenState extends State<SignInScreen> {
                   hintText: 'Password',
                   prefixIcon: const Icon(Icons.lock_outline),
                   suffixIcon: IconButton(
+                    tooltip: _obscurePassword
+                        ? 'Show password'
+                        : 'Hide password',
                     icon: Icon(
                       _obscurePassword
                           ? Icons.visibility_off
@@ -325,6 +334,7 @@ class _SignInScreenState extends State<SignInScreen> {
                           child: CircularProgressIndicator(
                             color: Colors.white,
                             strokeWidth: 2,
+                            semanticsLabel: 'Authenticating your account',
                           ),
                         )
                       : const Text('Sign In'),

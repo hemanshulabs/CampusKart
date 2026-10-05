@@ -4,34 +4,52 @@ import 'package:flutter/material.dart';
 import '../../core/auth/campus_api_client.dart';
 import '../../core/catalog/catalog_product.dart';
 import '../../core/config/app_theme.dart';
+import '../auth/sign_in_screen.dart';
+import '../cart/data/staff_cart_repository.dart';
+import 'data/staff_catalog_repository.dart';
 
 class ProductDetailsScreen extends StatefulWidget {
-  const ProductDetailsScreen({super.key, required this.productId});
+  const ProductDetailsScreen({
+    super.key,
+    required this.productId,
+    this.repository,
+    this.sessionToken,
+  });
 
   final String productId;
+  final StaffCatalogRepository? repository;
+  final Future<String> Function()? sessionToken;
 
   @override
   State<ProductDetailsScreen> createState() => _ProductDetailsScreenState();
 }
 
 class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
-  final CampusApiClient _apiClient = CampusApiClient();
+  final StaffCartRepository _cartRepository = StaffCartRepository();
+  late final StaffCatalogRepository _catalogRepository;
   CampusProduct? _product;
   String? _error;
   bool _loading = true;
   int _quantity = 1;
+  bool _adding = false;
 
   @override
   void initState() {
     super.initState();
+    _catalogRepository = widget.repository ?? StaffCatalogRepository();
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadProduct());
   }
 
   Future<void> _loadProduct() async {
     try {
-      final auth = ClerkAuth.of(context, listen: false);
-      final token = (await auth.sessionToken()).jwt;
-      final product = await _apiClient.getProduct(token, widget.productId);
+      final tokenProvider = widget.sessionToken;
+      final auth = tokenProvider == null
+          ? ClerkAuth.of(context, listen: false)
+          : null;
+      final token = tokenProvider != null
+          ? await tokenProvider()
+          : (await auth!.sessionToken()).jwt;
+      final product = await _catalogRepository.product(token, widget.productId);
       if (!mounted) return;
       setState(() {
         _product = product;
@@ -40,9 +58,14 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
       });
     } catch (error) {
       if (!mounted) return;
+      final message = error is CampusApiException && error.statusCode == 401
+          ? 'Your session has expired. Sign in again to view this product.'
+          : error is CampusApiException
+          ? 'Product details are temporarily unavailable. Retry when the service is ready.'
+          : 'You appear to be offline. Reconnect to campus Wi-Fi or the approved VPN, then retry.';
       setState(() {
         _loading = false;
-        _error = 'This product is unavailable. Please try again.';
+        _error = message;
       });
       debugPrint('CampusKart product detail load failed: $error');
     }
@@ -50,10 +73,11 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
 
   Future<void> _addToCart() async {
     final product = _product;
-    if (product == null) return;
+    if (product == null || _adding) return;
+    setState(() => _adding = true);
     try {
       final auth = ClerkAuth.of(context, listen: false);
-      await _apiClient.updateCartItem(
+      await _cartRepository.addProduct(
         (await auth.sessionToken()).jwt,
         product.id,
         _quantity,
@@ -68,6 +92,15 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
           context,
         ).showSnackBar(SnackBar(content: Text(error.message)));
       }
+    } catch (error) {
+      debugPrint('CampusKart add-to-basket failed: $error');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Unable to update your basket.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _adding = false);
     }
   }
 
@@ -76,11 +109,26 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     return Scaffold(
       backgroundColor: KartColors.surface,
       appBar: AppBar(title: const Text('Product details')),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-          ? _buildError()
-          : _buildProduct(_product!),
+      body: RefreshIndicator(
+        onRefresh: _loadProduct,
+        child: _loading
+            ? const Center(
+                child: CircularProgressIndicator(
+                  semanticsLabel: 'Loading product details',
+                ),
+              )
+            : _error != null
+            ? CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: _buildError(),
+                  ),
+                ],
+              )
+            : _buildProduct(_product!),
+      ),
       bottomNavigationBar: _product == null ? null : _buildBottomAction(),
     );
   }
@@ -88,6 +136,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   Widget _buildProduct(CampusProduct product) {
     final inStock = product.stockQuantity > 0;
     return SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -101,17 +150,22 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                         Icons.shopping_basket_outlined,
                         size: 92,
                         color: KartColors.muted,
+                        semanticLabel: 'No product image',
                       ),
                     ),
                   )
                 : Image.network(
                     product.imageUrl!,
                     fit: BoxFit.cover,
+                    semanticLabel: 'Product image for ${product.name}',
                     errorBuilder: (context, error, stackTrace) =>
                         const ColoredBox(
                           color: KartColors.canvas,
                           child: Center(
-                            child: Icon(Icons.broken_image_outlined),
+                            child: Icon(
+                              Icons.broken_image_outlined,
+                              semanticLabel: 'Failed to load product image',
+                            ),
                           ),
                         ),
                   ),
@@ -161,32 +215,37 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                   ),
                 ),
                 const SizedBox(height: 22),
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: inStock
-                        ? const Color(0xFFE8F3EF)
-                        : const Color(0xFFFFF0EE),
-                    borderRadius: BorderRadius.circular(15),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        inStock
-                            ? Icons.check_circle_outline_rounded
-                            : Icons.remove_circle_outline_rounded,
-                        color: inStock
-                            ? Colors.green.shade700
-                            : KartColors.primary,
-                      ),
-                      const SizedBox(width: 10),
-                      Text(
-                        inStock
-                            ? '${product.stockQuantity} available for campus pickup'
-                            : 'Currently out of stock',
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                    ],
+                Semantics(
+                  label: inStock
+                      ? 'Stock status: ${product.stockQuantity} available for campus pickup'
+                      : 'Stock status: Currently out of stock',
+                  child: Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: inStock
+                          ? const Color(0xFFE8F3EF)
+                          : const Color(0xFFFFF0EE),
+                      borderRadius: BorderRadius.circular(15),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          inStock
+                              ? Icons.check_circle_outline_rounded
+                              : Icons.remove_circle_outline_rounded,
+                          color: inStock
+                              ? Colors.green.shade700
+                              : KartColors.primary,
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          inStock
+                              ? '${product.stockQuantity} available for campus pickup'
+                              : 'Currently out of stock',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],
@@ -236,8 +295,17 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
             const SizedBox(width: 12),
             Expanded(
               child: FilledButton(
-                onPressed: inStock ? _addToCart : null,
-                child: const Text('Add to basket'),
+                onPressed: inStock && !_adding ? _addToCart : null,
+                child: _adding
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          semanticsLabel: 'Adding to basket',
+                        ),
+                      )
+                    : const Text('Add to basket'),
               ),
             ),
           ],
@@ -246,17 +314,50 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     );
   }
 
-  Widget _buildError() => Center(
-    child: FilledButton.tonalIcon(
-      onPressed: () {
-        setState(() {
-          _loading = true;
-          _error = null;
-        });
-        _loadProduct();
-      },
-      icon: const Icon(Icons.refresh_rounded),
-      label: Text(_error!),
-    ),
-  );
+  Widget _buildError() {
+    final isExpired = _error!.contains('session has expired');
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              isExpired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
+              size: 42,
+              color: KartColors.muted,
+              semanticLabel: isExpired ? 'Session expired' : 'Product details unavailable',
+            ),
+            const SizedBox(height: 14),
+            Text(
+              _error!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: KartColors.muted, height: 1.45),
+            ),
+            const SizedBox(height: 18),
+            FilledButton.tonalIcon(
+              onPressed: isExpired
+                  ? () async {
+                      await ClerkAuth.of(context, listen: false).signOut();
+                      if (!mounted) return;
+                      Navigator.of(context).pushAndRemoveUntil(
+                        MaterialPageRoute(builder: (_) => const SignInScreen()),
+                        (route) => false,
+                      );
+                    }
+                  : () {
+                      setState(() {
+                        _loading = true;
+                        _error = null;
+                      });
+                      _loadProduct();
+                    },
+              icon: Icon(isExpired ? Icons.login_rounded : Icons.refresh_rounded),
+              label: Text(isExpired ? 'Sign in' : 'Retry'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

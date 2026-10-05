@@ -1,6 +1,6 @@
 # CampusKart screen design blueprint
 
-This file is the single screen inventory and design reference for the Flutter Android app. The current design pass is limited to app launch and pre-authentication screens. They are visual previews and do not authenticate users or grant access.
+This file is the single screen inventory and design reference for the Flutter Android app. The initial design pass covered launch and pre-authentication screens; later sections track the server-backed shopping and role-specific screens added since then.
 
 The copy-ready brief for designing the pending screens is in [`SCREEN_DESIGNER_PROMPT.md`](SCREEN_DESIGNER_PROMPT.md).
 
@@ -8,13 +8,17 @@ The copy-ready brief for designing the pending screens is in [`SCREEN_DESIGNER_P
 
 - **Splash:** Implemented as a brief branded transition into the Get started entry screen.
 - **Get started:** Implemented with a shared sign-in entry for approved accounts and an informational supplier-access path. The server-owned role determines the workspace; users do not select their role.
-- **1. Sign in:** Implemented as a shared Clerk sign-in screen followed by the server-owned account gate, which routes active staff, supplier, and administrator accounts to their approved workspace.
+- **1. Sign in:** Implemented as a shared Clerk sign-in screen with Staff, Supplier, and Administrator entry labels. The labels only provide context; the server-owned account gate routes active accounts to the returned role workspace and rejects unapproved or mismatched accounts.
+- **Session expired:** Implemented at the authenticated workspace gate for server `401` responses, explaining why sign-in is required again and providing an accessible return action. Feature-level offline and session-expired handling remains pending.
 - **Access information:** Implemented as a help screen describing invitation-only access and the planned campus-network requirement. It does not determine a user's authorization.
-- **Staff discovery/catalog:** Implemented as a protected catalog browser with search, category filters, client sorting, pagination, loading/empty/error/retry states, and a server-backed product detail screen. Add-to-basket, account-scoped cart persistence, live checkout, server order confirmation, order history, and status tracking are implemented; order detail/reorder remain planned.
-- **Staff orders:** Live history, tracking, refresh, cancellation, server-backed order details, and validated reorder are implemented.
-- **Supplier/admin fulfillment:** Live role-routed supplier order actions, supplier product list, add-product submission, edit-product flow, and administrator order oversight are implemented; supplier onboarding/sign-in remains invitation-only until connected to Clerk.
+- **Staff discovery/catalog:** Implemented as a protected catalog browser with search, category filters, client sorting, pagination, loading/empty/error/retry states, and explicit offline/service/session-expired messages. Its server-backed Product Details screen provides the same flow-specific failure states and Retry action. Shopping Cart and Checkout now provide the same protected loading and failure handling before account-scoped cart actions and order placement. Add-to-basket, account-scoped cart persistence, live checkout, server order confirmation, order history, status tracking, order details, and reorder are implemented.
+- **Home, category listing, and search results:** Home's category strip now comes from the protected catalog, and its search/category controls open the shared discovery browser with an initial query/category. Sample products, fabricated result counts, and inactive delivery/offers preview sections are removed. Live authorized device verification remains pending.
+- **Staff orders:** Live history, tracking, refresh, cancellation, server-backed order details, and validated reorder are implemented. Order History now distinguishes offline failures, service failures, and expired sessions with a separate Retry action.
+- **Help and order support:** Staff can select an owned order, submit an issue with a message, receive a saved reference, and see their request status. The API also exposes an administrator-only request list; staff response handling and college support hours remain pending.
+- **Supplier/admin fulfillment:** Role-routed supplier order actions, supplier product list, add-product submission, edit-product flow, and administrator order oversight are implemented in code. Get Started has explicit Supplier and Administrator sign-in entries, both using the shared Clerk/server gate. Supplier invitations/onboarding and live authorized sign-in verification remain pending.
 - **Notifications:** Implemented as a protected server-backed in-app order inbox; push delivery remains subject to college-approved Firebase configuration.
-- **All other shopping and access-decision screens:** Planned; not implemented.
+- **Staff profile:** Prefers the server-owned display name, with Clerk name/email shown only when available and a neutral fallback otherwise; access status remains server-owned. Support and sign out are available. Notification preferences and Terms & Privacy content are not yet implemented; the existing preferences entry opens the order inbox.
+- **Remaining screens and production decisions:** Check the inventory below and `docs/TODO.md`; implementation of a screen does not establish live migration, authorized verification, or college approval.
 
 The initial visual pass uses the supplied DoorDash references only for general visual quality cues: restrained surfaces, clear typography, and simple navigation. It focuses on CampusKart identity, role selection, staff sign-in, and access guidance before product screens are designed.
 
@@ -50,7 +54,7 @@ Product imagery should use supplier-approved photos with a consistent crop. If a
 | 10 | Active order tracking | One vertical status timeline from placed through accepted/preparing/ready/completed, with pickup instructions and support access. |
 | 11 | Order history | Searchable chronological list with order reference, date, total, pickup point, and concise state. |
 | 12 | Order details | Item/quantity/price snapshot, status timeline, pickup information, payment state, cancellation eligibility, and order-linked support. |
-| 13 | Help and order support | Choose an order, select an issue type, enter a short message, and see the support reference and response window. Keep contact options within the published support hours. |
+| 13 | Help and order support | Implemented as an order-linked request form with issue type, message, saved reference, and request status. Response workflow and published support hours remain pending college approval. |
 | 14 | Notifications | In-app order updates as the source of truth, grouped by date. Push messages remain generic and link here for details. |
 | 15 | Staff profile and sign out | Account identity, current access state, notification preference, help link, and sign out. Do not offer self-service role changes. |
 

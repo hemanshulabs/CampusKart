@@ -4,18 +4,23 @@ import 'package:flutter/material.dart';
 import '../../core/auth/campus_api_client.dart';
 import '../../core/config/app_theme.dart';
 import '../../core/orders/campus_order.dart';
-import 'order_tracking_screen.dart';
+import '../auth/sign_in_screen.dart';
+import 'data/staff_order_repository.dart';
 import 'order_details_screen.dart';
+import 'order_tracking_screen.dart';
 
 class OrderHistoryScreen extends StatefulWidget {
-  const OrderHistoryScreen({super.key});
+  const OrderHistoryScreen({super.key, this.repository, this.sessionToken});
+
+  final StaffOrderRepository? repository;
+  final Future<String> Function()? sessionToken;
 
   @override
   State<OrderHistoryScreen> createState() => _OrderHistoryScreenState();
 }
 
 class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
-  final CampusApiClient _apiClient = CampusApiClient();
+  late final StaffOrderRepository _repository;
   List<CampusOrder> _orders = const [];
   bool _loading = true;
   String? _error;
@@ -23,16 +28,20 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
   @override
   void initState() {
     super.initState();
+    _repository = widget.repository ?? StaffOrderRepository();
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadOrders());
   }
 
   Future<void> _loadOrders() async {
     try {
-      final token = (await ClerkAuth.of(
-        context,
-        listen: false,
-      ).sessionToken()).jwt;
-      final orders = await _apiClient.getOrders(token);
+      final tokenProvider = widget.sessionToken;
+      final auth = tokenProvider == null
+          ? ClerkAuth.of(context, listen: false)
+          : null;
+      final token = tokenProvider != null
+          ? await tokenProvider()
+          : (await auth!.sessionToken()).jwt;
+      final orders = await _repository.list(token);
       if (!mounted) return;
       setState(() {
         _orders = orders;
@@ -43,7 +52,11 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = 'Unable to load your orders. Retry when connected.';
+        _error = error is CampusApiException && error.statusCode == 401
+            ? 'Your session has expired. Sign in again to view your orders.'
+            : error is CampusApiException
+            ? 'Your orders are temporarily unavailable. Retry when the service is ready.'
+            : 'You appear to be offline. Reconnect to campus Wi-Fi or the approved VPN, then retry.';
       });
       debugPrint('CampusKart order history failed: $error');
     }
@@ -53,37 +66,55 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: KartColors.canvas,
     appBar: AppBar(title: const Text('Orders')),
-    body: _loading
-        ? const Center(child: CircularProgressIndicator())
-        : _error != null
-        ? Center(
-            child: FilledButton.tonalIcon(
-              onPressed: () {
-                setState(() => _loading = true);
-                _loadOrders();
-              },
-              icon: const Icon(Icons.refresh_rounded),
-              label: Text(_error!),
-            ),
-          )
-        : _orders.isEmpty
-        ? _buildEmpty()
-        : RefreshIndicator(
-            onRefresh: _loadOrders,
-            child: ListView.separated(
+    body: RefreshIndicator(
+      onRefresh: _loadOrders,
+      child: _loading
+          ? const Center(
+              child: CircularProgressIndicator(
+                semanticsLabel: 'Loading order history',
+              ),
+            )
+          : _error != null
+          ? CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: _buildError(),
+                ),
+              ],
+            )
+          : _orders.isEmpty
+          ? CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: _buildEmpty(),
+                ),
+              ],
+            )
+          : ListView.separated(
               padding: const EdgeInsets.all(16),
+              physics: const AlwaysScrollableScrollPhysics(),
               itemCount: _orders.length,
-              separatorBuilder: (context, index) => const SizedBox(height: 12),
+              separatorBuilder: (context, index) =>
+                  const SizedBox(height: 12),
               itemBuilder: (_, index) => _buildOrderCard(_orders[index]),
             ),
-          ),
+    ),
   );
 
   Widget _buildEmpty() => Center(
     child: Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: const [
-        Icon(Icons.receipt_long_rounded, size: 72, color: KartColors.muted),
+        Icon(
+          Icons.receipt_long_rounded,
+          size: 72,
+          color: KartColors.muted,
+          semanticLabel: 'No orders yet',
+        ),
         SizedBox(height: 16),
         Text(
           'No orders yet',
@@ -97,6 +128,53 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
       ],
     ),
   );
+
+  Widget _buildError() {
+    final isExpired = _error!.contains('session has expired');
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              isExpired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
+              size: 42,
+              color: KartColors.muted,
+              semanticLabel: isExpired ? 'Session expired' : 'Order history unavailable',
+            ),
+            const SizedBox(height: 14),
+            Text(
+              _error!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: KartColors.muted, height: 1.45),
+            ),
+            const SizedBox(height: 18),
+            FilledButton.tonalIcon(
+              onPressed: isExpired
+                  ? () async {
+                      await ClerkAuth.of(context, listen: false).signOut();
+                      if (!mounted) return;
+                      Navigator.of(context).pushAndRemoveUntil(
+                        MaterialPageRoute(builder: (_) => const SignInScreen()),
+                        (route) => false,
+                      );
+                    }
+                  : () {
+                      setState(() {
+                        _loading = true;
+                        _error = null;
+                      });
+                      _loadOrders();
+                    },
+              icon: Icon(isExpired ? Icons.login_rounded : Icons.refresh_rounded),
+              label: Text(isExpired ? 'Sign in' : 'Retry'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget _buildOrderCard(CampusOrder order) => Container(
     padding: const EdgeInsets.all(16),
@@ -164,18 +242,21 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
     ),
   );
 
-  Widget _statusChip(String status) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-    decoration: BoxDecoration(
-      color: const Color(0xFFE8F3EF),
-      borderRadius: BorderRadius.circular(8),
-    ),
-    child: Text(
-      _label(status),
-      style: const TextStyle(
-        color: Color(0xFF17634A),
-        fontSize: 11,
-        fontWeight: FontWeight.w700,
+  Widget _statusChip(String status) => Semantics(
+    label: 'Order status: ${_label(status)}',
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: const Color(0xFFE8F3EF),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        _label(status),
+        style: const TextStyle(
+          color: Color(0xFF17634A),
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     ),
   );

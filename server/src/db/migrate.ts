@@ -20,4 +20,10 @@ for (const statement of statements) {
   await sql.query(statement);
 }
 
-console.log(`CampusKart schema applied: ${statements.length} statements.`);
+const placementFunction = await readFile(
+  resolve(process.cwd(), 'src', 'db', 'order_placement.sql'),
+  'utf8',
+);
+await sql.query(placementFunction);
+
+console.log(`CampusKart schema applied: ${statements.length} statements and order placement function.`);

@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import '../../core/auth/campus_api_client.dart';
 import '../../core/config/app_theme.dart';
 import '../../core/orders/campus_order.dart';
+import 'data/supplier_workspace_repository.dart';
+import 'domain/supplier_workflow.dart';
 
 class SupplierOrderDetailsScreen extends StatefulWidget {
   const SupplierOrderDetailsScreen({super.key, required this.orderId});
@@ -17,7 +19,7 @@ class SupplierOrderDetailsScreen extends StatefulWidget {
 
 class _SupplierOrderDetailsScreenState
     extends State<SupplierOrderDetailsScreen> {
-  final CampusApiClient _apiClient = CampusApiClient();
+  final SupplierWorkspaceRepository _repository = SupplierWorkspaceRepository();
   CampusOrder? _order;
   bool _loading = true;
   bool _saving = false;
@@ -38,7 +40,10 @@ class _SupplierOrderDetailsScreenState
       _error = null;
     });
     try {
-      final order = await _apiClient.getOrder(await _token(), widget.orderId);
+      final order = await _repository.assignedOrder(
+        await _token(),
+        widget.orderId,
+      );
       if (!mounted) return;
       setState(() {
         _order = order;
@@ -57,17 +62,12 @@ class _SupplierOrderDetailsScreenState
   Future<void> _advanceOrder() async {
     final order = _order;
     if (order == null) return;
-    final next = _nextStatus(order.status);
+    final next = nextSupplierOrderStatus(order.status);
     if (next == null) return;
 
     setState(() => _saving = true);
     try {
-      final updated = await _apiClient.updateOrderStatus(
-        await _token(),
-        order.id,
-        next,
-        reason: 'Supplier fulfillment update',
-      );
+      final updated = await _repository.advanceOrder(await _token(), order);
       if (!mounted) return;
       setState(() {
         _order = updated;
@@ -85,12 +85,6 @@ class _SupplierOrderDetailsScreenState
     }
   }
 
-  String? _nextStatus(String status) => switch (status) {
-    'accepted' => 'preparing',
-    'preparing' => 'ready',
-    _ => null,
-  };
-
   @override
   Widget build(BuildContext context) {
     final order = _order;
@@ -107,15 +101,32 @@ class _SupplierOrderDetailsScreenState
           ),
         ],
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-          ? _errorState()
-          : order == null
-          ? const SizedBox.shrink()
-          : RefreshIndicator(
-              onRefresh: _loadOrder,
-              child: ListView(
+      body: RefreshIndicator(
+        onRefresh: _loadOrder,
+        child: _loading
+            ? const Center(child: CircularProgressIndicator(semanticsLabel: 'Loading order details'))
+            : _error != null
+            ? CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: _errorState(),
+                  ),
+                ],
+              )
+            : order == null
+            ? CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: const SizedBox.shrink(),
+                  ),
+                ],
+              )
+            : ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
                 children: [
                   _summaryCard(order),
@@ -125,7 +136,8 @@ class _SupplierOrderDetailsScreenState
                   ...order.items.map(_itemCard),
                   const SizedBox(height: 16),
                   _pickupCard(order),
-                  if (_nextStatus(order.status) case final next?) ...[
+                  if (nextSupplierOrderStatus(order.status)
+                      case final next?) ...[
                     const SizedBox(height: 20),
                     FilledButton.icon(
                       onPressed: _saving ? null : _advanceOrder,
@@ -133,7 +145,10 @@ class _SupplierOrderDetailsScreenState
                           ? const SizedBox(
                               width: 18,
                               height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                semanticsLabel: 'Updating order status',
+                              ),
                             )
                           : const Icon(Icons.arrow_forward_rounded),
                       label: Text(
@@ -143,7 +158,7 @@ class _SupplierOrderDetailsScreenState
                   ],
                 ],
               ),
-            ),
+      ),
     );
   }
 
@@ -296,12 +311,15 @@ class _SupplierOrderDetailsScreenState
     style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
   );
 
-  Widget _statusChip(String status) => Chip(
-    label: Text(_label(status)),
-    backgroundColor: Colors.white,
-    labelStyle: const TextStyle(
-      color: KartColors.ink,
-      fontWeight: FontWeight.w700,
+  Widget _statusChip(String status) => Semantics(
+    label: 'Order status: ${_label(status)}',
+    child: Chip(
+      label: Text(_label(status)),
+      backgroundColor: Colors.white,
+      labelStyle: const TextStyle(
+        color: KartColors.ink,
+        fontWeight: FontWeight.w700,
+      ),
     ),
   );
 

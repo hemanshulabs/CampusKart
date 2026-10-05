@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../core/admin/campus_admin_catalog.dart';
 import '../../core/auth/campus_api_client.dart';
 import '../../core/config/app_theme.dart';
+import 'data/admin_catalog_repository.dart';
 
 class AdminProductManagementScreen extends StatefulWidget {
   const AdminProductManagementScreen({super.key});
@@ -15,7 +16,7 @@ class AdminProductManagementScreen extends StatefulWidget {
 
 class _AdminProductManagementScreenState
     extends State<AdminProductManagementScreen> {
-  final CampusApiClient _apiClient = CampusApiClient();
+  final AdminCatalogRepository _repository = AdminCatalogRepository();
   final TextEditingController _searchController = TextEditingController();
   List<CampusAdminCatalogProduct> _products = const [];
   String _filter = 'all';
@@ -44,7 +45,7 @@ class _AdminProductManagementScreenState
       _error = null;
     });
     try {
-      final products = await _apiClient.getAdminCatalogProducts(
+      final products = await _repository.products(
         await _token(),
         status: _filter == 'all' ? null : _filter,
         query: _searchController.text,
@@ -92,7 +93,7 @@ class _AdminProductManagementScreenState
     if (confirmed != true || !mounted) return;
     setState(() => _busyId = product.id);
     try {
-      final updated = await _apiClient.reviewCatalogProduct(
+      final updated = await _repository.reviewProduct(
         await _token(),
         product.id,
         action,
@@ -136,7 +137,7 @@ class _AdminProductManagementScreenState
 
   Future<void> _showHistory(CampusAdminCatalogProduct product) async {
     try {
-      final events = await _apiClient.getCatalogProductHistory(
+      final events = await _repository.productHistory(
         await _token(),
         product.id,
       );
@@ -185,7 +186,7 @@ class _AdminProductManagementScreenState
   Future<void> _showCategories() async {
     List<CampusAdminCategory> categories;
     try {
-      categories = await _apiClient.getAdminCategories(await _token());
+      categories = await _repository.categories(await _token());
     } on CampusApiException catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(
@@ -201,7 +202,7 @@ class _AdminProductManagementScreenState
       builder: (sheetContext) => _CategorySheet(
         categories: categories,
         token: _token,
-        apiClient: _apiClient,
+        repository: _repository,
       ),
     );
   }
@@ -225,19 +226,27 @@ class _AdminProductManagementScreenState
         ),
       ],
     ),
-    body: _loading
-        ? const Center(child: CircularProgressIndicator())
-        : _error != null
-        ? Center(
-            child: FilledButton.tonalIcon(
-              onPressed: _load,
-              icon: const Icon(Icons.refresh_rounded),
-              label: Text(_error!),
-            ),
-          )
-        : RefreshIndicator(
-            onRefresh: _load,
-            child: ListView(
+    body: RefreshIndicator(
+      onRefresh: _load,
+      child: _loading
+          ? const Center(child: CircularProgressIndicator(semanticsLabel: 'Loading catalog management data'))
+          : _error != null
+          ? CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Center(
+                    child: FilledButton.tonalIcon(
+                      onPressed: _load,
+                      icon: const Icon(Icons.refresh_rounded),
+                      label: Text(_error!),
+                    ),
+                  ),
+                ),
+              ],
+            )
+          : ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
               children: [
@@ -416,7 +425,10 @@ class _AdminProductManagementScreenState
                         ? const SizedBox(
                             width: 18,
                             height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              semanticsLabel: 'Submitting product status change',
+                            ),
                           )
                         : Text(_label(action)),
                   ),
@@ -428,12 +440,15 @@ class _AdminProductManagementScreenState
     );
   }
 
-  Widget _statusChip(String status) => Chip(
-    label: Text(_label(status)),
-    backgroundColor: _statusColor(status).withValues(alpha: 0.12),
-    labelStyle: TextStyle(
-      color: _statusColor(status),
-      fontWeight: FontWeight.w700,
+  Widget _statusChip(String status) => Semantics(
+    label: 'Product status: ${_label(status)}',
+    child: Chip(
+      label: Text(_label(status)),
+      backgroundColor: _statusColor(status).withValues(alpha: 0.12),
+      labelStyle: TextStyle(
+        color: _statusColor(status),
+        fontWeight: FontWeight.w700,
+      ),
     ),
   );
 
@@ -458,11 +473,11 @@ class _CategorySheet extends StatefulWidget {
   const _CategorySheet({
     required this.categories,
     required this.token,
-    required this.apiClient,
+    required this.repository,
   });
   final List<CampusAdminCategory> categories;
   final Future<String> Function() token;
-  final CampusApiClient apiClient;
+  final AdminCatalogRepository repository;
 
   @override
   State<_CategorySheet> createState() => _CategorySheetState();
@@ -488,7 +503,10 @@ class _CategorySheetState extends State<_CategorySheet> {
             const SizedBox(height: 12),
             TextField(
               controller: reason,
-              decoration: const InputDecoration(labelText: 'Audit reason'),
+              decoration: const InputDecoration(
+                labelText: 'Audit reason',
+                helperText: 'Required and recorded in audit log (min 3 chars).',
+              ),
             ),
           ],
         ),
@@ -499,8 +517,20 @@ class _CategorySheetState extends State<_CategorySheet> {
           ),
           FilledButton(
             onPressed: () async {
+              if (name.text.trim().isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Enter a category name.')),
+                );
+                return;
+              }
+              if (reason.text.trim().length < 3) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Enter an audit reason.')),
+                );
+                return;
+              }
               try {
-                final category = await widget.apiClient.createAdminCategory(
+                final category = await widget.repository.createCategory(
                   await widget.token(),
                   name: name.text.trim(),
                   reason: reason.text.trim(),
@@ -538,7 +568,10 @@ class _CategorySheetState extends State<_CategorySheet> {
           controller: reason,
           minLines: 2,
           maxLines: 3,
-          decoration: const InputDecoration(labelText: 'Audit reason'),
+          decoration: const InputDecoration(
+            labelText: 'Audit reason',
+            helperText: 'Required and recorded in audit log (min 3 chars).',
+          ),
         ),
         actions: [
           TextButton(
@@ -547,8 +580,14 @@ class _CategorySheetState extends State<_CategorySheet> {
           ),
           FilledButton(
             onPressed: () async {
+              if (reason.text.trim().length < 3) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Enter an audit reason.')),
+                );
+                return;
+              }
               try {
-                final result = await widget.apiClient.updateAdminCategoryStatus(
+                final result = await widget.repository.setCategoryStatus(
                   await widget.token(),
                   category.id,
                   isActive: !category.isActive,

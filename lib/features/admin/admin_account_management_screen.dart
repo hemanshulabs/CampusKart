@@ -2,9 +2,9 @@ import 'package:clerk_flutter/clerk_flutter.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/admin/campus_managed_account.dart';
-import '../../core/auth/campus_account.dart';
 import '../../core/auth/campus_api_client.dart';
 import '../../core/config/app_theme.dart';
+import 'data/admin_account_repository.dart';
 
 class AdminAccountManagementScreen extends StatefulWidget {
   const AdminAccountManagementScreen({super.key});
@@ -16,7 +16,7 @@ class AdminAccountManagementScreen extends StatefulWidget {
 
 class _AdminAccountManagementScreenState
     extends State<AdminAccountManagementScreen> {
-  final CampusApiClient _apiClient = CampusApiClient();
+  final AdminAccountRepository _repository = AdminAccountRepository();
   final TextEditingController _searchController = TextEditingController();
   List<CampusManagedAccount> _accounts = const [];
   String _statusFilter = 'all';
@@ -47,17 +47,14 @@ class _AdminAccountManagementScreenState
     });
     try {
       final token = await _token();
-      final results = await Future.wait([
-        _apiClient.getManagedAccounts(
-          token,
-          status: _statusFilter == 'all' ? null : _statusFilter,
-        ),
-        _apiClient.getCurrentAccount(token),
-      ]);
+      final snapshot = await _repository.load(
+        token,
+        status: _statusFilter == 'all' ? null : _statusFilter,
+      );
       if (!mounted) return;
       setState(() {
-        _accounts = results[0] as List<CampusManagedAccount>;
-        _currentClerkUserId = (results[1] as CampusAccount).clerkUserId;
+        _accounts = snapshot.accounts;
+        _currentClerkUserId = snapshot.currentAccount.clerkUserId;
         _loading = false;
       });
     } catch (error) {
@@ -220,17 +217,16 @@ class _AdminAccountManagementScreenState
                             }
                             setSheetState(() => saving = true);
                             try {
-                              final updated = await _apiClient
-                                  .updateManagedAccount(
-                                    await _token(),
-                                    account.clerkUserId,
-                                    role: role,
-                                    status: status,
-                                    supplierId: role == 'supplier'
-                                        ? supplierId
-                                        : null,
-                                    reason: reason,
-                                  );
+                              final updated = await _repository.update(
+                                await _token(),
+                                account.clerkUserId,
+                                role: role,
+                                status: status,
+                                supplierId: role == 'supplier'
+                                    ? supplierId
+                                    : null,
+                                reason: reason,
+                              );
                               if (!mounted) return;
                               setState(() {
                                 _accounts = [
@@ -261,7 +257,10 @@ class _AdminAccountManagementScreenState
                         ? const SizedBox(
                             width: 20,
                             height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              semanticsLabel: 'Saving audited change',
+                            ),
                           )
                         : const Text('Save audited change'),
                   ),
@@ -290,13 +289,21 @@ class _AdminAccountManagementScreenState
         ),
       ],
     ),
-    body: _loading
-        ? const Center(child: CircularProgressIndicator())
-        : _error != null
-        ? _errorState()
-        : RefreshIndicator(
-            onRefresh: _loadAccounts,
-            child: ListView(
+    body: RefreshIndicator(
+      onRefresh: _loadAccounts,
+      child: _loading
+          ? const Center(child: CircularProgressIndicator(semanticsLabel: 'Loading account management data'))
+          : _error != null
+          ? CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: _errorState(),
+                ),
+              ],
+            )
+          : ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
               children: [
@@ -452,17 +459,20 @@ class _AdminAccountManagementScreenState
     ),
   );
 
-  Widget _statusChip(String status) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-    decoration: BoxDecoration(
-      color: _statusColor(status).withValues(alpha: 0.13),
-      borderRadius: BorderRadius.circular(8),
-    ),
-    child: Text(
-      _label(status),
-      style: TextStyle(
-        color: _statusColor(status),
-        fontWeight: FontWeight.w800,
+  Widget _statusChip(String status) => Semantics(
+    label: 'Account status: ${_label(status)}',
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      decoration: BoxDecoration(
+        color: _statusColor(status).withValues(alpha: 0.13),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        _label(status),
+        style: TextStyle(
+          color: _statusColor(status),
+          fontWeight: FontWeight.w800,
+        ),
       ),
     ),
   );

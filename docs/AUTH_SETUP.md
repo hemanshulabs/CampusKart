@@ -38,3 +38,13 @@ The app signs in with Clerk, obtains a refreshed session token, calls `/api/v1/m
 ## Verification boundary
 
 Without real Clerk instance configuration, authorized-party configuration, Neon credentials, and an approved account row, local builds can verify code paths only. They cannot prove a real authenticated sign-in or production authorization decision.
+
+## Isolated backend integration tests
+
+Use a disposable Neon branch/database that is separate from the application database. From `server/`, set `CAMPUSKART_TEST_DATABASE_URL` to that database and run `npm test`. The concurrency test applies the schema and order placement function to this test database, creates temporary staff/cart/product fixtures, sends simultaneous checkouts, and removes its fixtures. It checks that only one checkout succeeds, stock stays nonnegative, an idempotent retry returns the original order, and a partly unavailable basket changes no stock.
+
+For Clerk route verification, also supply `CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, optional `CLERK_AUTHORIZED_PARTIES`, and fresh `CAMPUSKART_TEST_STAFF_TOKEN`, `CAMPUSKART_TEST_SUPPLIER_TOKEN`, and `CAMPUSKART_TEST_ADMIN_TOKEN`. These must be short-lived JWTs from three distinct Clerk test users with no existing rows in the disposable database. The test creates their active server accounts, exercises `/me` and role-protected endpoints, verifies suspension, then removes the accounts. Keep tokens out of source control and shell history. The suite reports these tests as skipped when the dedicated test configuration is absent.
+
+Apply the new `order_placement.sql` function through `npm run db:migrate` before deploying API code that calls it; deployment and migration to staging or production require their normal approval and validation.
+
+The staff support flow also requires the `support_requests` table in `src/db/schema.sql`. Apply the updated schema to the approved target before deploying an app or API build that uses `/api/v1/support`. A working support response process and college-approved hours are still required before production use.

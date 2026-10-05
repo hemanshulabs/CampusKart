@@ -6,16 +6,24 @@ import 'package:flutter/material.dart';
 import '../../core/auth/campus_api_client.dart';
 import '../../core/cart/campus_cart.dart';
 import '../../core/config/app_theme.dart';
+import '../auth/sign_in_screen.dart';
+import '../orders/data/staff_order_repository.dart';
 import '../orders/order_confirmation_screen.dart';
+import 'data/staff_cart_repository.dart';
 
 class CheckoutScreen extends StatefulWidget {
-  const CheckoutScreen({super.key});
+  const CheckoutScreen({super.key, this.repository, this.sessionToken});
+
+  final StaffCartRepository? repository;
+  final Future<String> Function()? sessionToken;
+
   @override
   State<CheckoutScreen> createState() => _CheckoutScreenState();
 }
 
 class _CheckoutScreenState extends State<CheckoutScreen> {
-  final CampusApiClient _apiClient = CampusApiClient();
+  late final StaffCartRepository _cartRepository;
+  final StaffOrderRepository _orderRepository = StaffOrderRepository();
   final String _idempotencyKey =
       '${DateTime.now().microsecondsSinceEpoch}-${Random.secure().nextInt(1 << 32)}';
   CampusCart? _cart;
@@ -26,15 +34,19 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   @override
   void initState() {
     super.initState();
+    _cartRepository = widget.repository ?? StaffCartRepository();
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadCart());
   }
 
-  Future<String> _token() async =>
-      (await ClerkAuth.of(context, listen: false).sessionToken()).jwt;
+  Future<String> _token() async {
+    final tokenProvider = widget.sessionToken;
+    if (tokenProvider != null) return tokenProvider();
+    return (await ClerkAuth.of(context, listen: false).sessionToken()).jwt;
+  }
 
   Future<void> _loadCart() async {
     try {
-      final cart = await _apiClient.getCart(await _token());
+      final cart = await _cartRepository.get(await _token());
       if (!mounted) return;
       setState(() {
         _cart = cart;
@@ -45,7 +57,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = 'Unable to load the latest basket. Please retry.';
+        _error = error is CampusApiException && error.statusCode == 401
+            ? 'Your session has expired. Sign in again to review your order.'
+            : error is CampusApiException
+            ? 'Checkout is temporarily unavailable. Retry when the service is ready.'
+            : 'You appear to be offline. Reconnect to campus Wi-Fi or the approved VPN, then retry.';
       });
       debugPrint('CampusKart checkout load failed: $error');
     }
@@ -54,7 +70,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Future<void> _placeOrder() async {
     setState(() => _placing = true);
     try {
-      final order = await _apiClient.placeOrder(
+      final order = await _orderRepository.place(
         await _token(),
         _idempotencyKey,
       );
@@ -73,6 +89,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(error.message)));
       await _loadCart();
+    } catch (error) {
+      debugPrint('CampusKart checkout submission failed: $error');
+      if (!mounted) return;
+      setState(() => _placing = false);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Unable to confirm your order. Please retry.'),
+          ),
+        );
     }
   }
 
@@ -82,22 +109,36 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     return Scaffold(
       backgroundColor: KartColors.surface,
       appBar: AppBar(title: const Text('Checkout')),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-          ? Center(
-              child: FilledButton.tonalIcon(
-                onPressed: () {
-                  setState(() => _loading = true);
-                  _loadCart();
-                },
-                icon: const Icon(Icons.refresh_rounded),
-                label: Text(_error!),
-              ),
-            )
-          : cart == null || cart.items.isEmpty
-          ? const Center(child: Text('Your basket is empty.'))
-          : _buildContent(cart),
+      body: RefreshIndicator(
+        onRefresh: _loadCart,
+        child: _loading
+            ? const Center(
+                child: CircularProgressIndicator(
+                  semanticsLabel: 'Loading checkout details',
+                ),
+              )
+            : _error != null
+            ? CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: _buildError(),
+                  ),
+                ],
+              )
+            : cart == null || cart.items.isEmpty
+            ? CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: const Center(child: Text('Your basket is empty.')),
+                  ),
+                ],
+              )
+            : _buildContent(cart),
+      ),
       bottomNavigationBar: cart == null || cart.items.isEmpty || _error != null
           ? null
           : _buildSubmitBar(cart),
@@ -105,6 +146,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   Widget _buildContent(CampusCart cart) => ListView(
+    physics: const AlwaysScrollableScrollPhysics(),
     padding: const EdgeInsets.all(24),
     children: [
       const Text(
@@ -211,6 +253,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
                     color: Colors.white,
+                    semanticsLabel: 'Placing order',
                   ),
                 )
               : Text(
@@ -220,4 +263,51 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       ),
     ),
   );
+
+  Widget _buildError() {
+    final isExpired = _error!.contains('session has expired');
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              isExpired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
+              size: 42,
+              color: KartColors.muted,
+              semanticLabel: isExpired ? 'Session expired' : 'Checkout unavailable',
+            ),
+            const SizedBox(height: 14),
+            Text(
+              _error!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: KartColors.muted, height: 1.45),
+            ),
+            const SizedBox(height: 18),
+            FilledButton.tonalIcon(
+              onPressed: isExpired
+                  ? () async {
+                      await ClerkAuth.of(context, listen: false).signOut();
+                      if (!mounted) return;
+                      Navigator.of(context).pushAndRemoveUntil(
+                        MaterialPageRoute(builder: (_) => const SignInScreen()),
+                        (route) => false,
+                      );
+                    }
+                  : () {
+                      setState(() {
+                        _loading = true;
+                        _error = null;
+                      });
+                      _loadCart();
+                    },
+              icon: Icon(isExpired ? Icons.login_rounded : Icons.refresh_rounded),
+              label: Text(isExpired ? 'Sign in' : 'Retry'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

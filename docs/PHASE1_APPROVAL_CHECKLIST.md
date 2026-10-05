@@ -59,4 +59,4 @@ npm run db:migrate
 npm run typecheck
 ```
 
-The migration command reads only `src/db/schema.sql`, applies idempotent `CREATE TABLE/INDEX IF NOT EXISTS` statements, and never prints the connection string. Run it only against the approved database after the Phase 1 owners sign off.
+The migration command applies `src/db/schema.sql` and the `src/db/order_placement.sql` function. It never prints the connection string. Run it only against the approved database after the Phase 1 owners sign off.

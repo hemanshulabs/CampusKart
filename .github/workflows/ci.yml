@@ -1,0 +1,66 @@
+name: CampusKart CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  flutter:
+    name: Flutter and Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.41.4"
+          cache: true
+      - name: Resolve Flutter dependencies
+        run: flutter pub get
+      - name: Check Dart formatting
+        run: dart format --output=none --set-exit-if-changed lib test
+      - name: Analyze Flutter code
+        run: flutter analyze --no-pub
+      - name: Run widget tests
+        run: flutter test --no-pub
+      - name: Build Android debug APK
+        run: flutter build apk --debug --no-pub
+
+  api:
+    name: Hono API
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Typecheck API
+        run: npm run typecheck
+      - name: Run API unit and configuration tests
+        run: npm test
+      - name: Build API
+        run: npm run build
+      - name: Record integration-test boundary
+        run: |
+          echo "Disposable Neon concurrency and authenticated Clerk route tests require a dedicated test database and fresh Clerk test tokens; they are skipped in this secret-free CI job." >> "$GITHUB_STEP_SUMMARY"

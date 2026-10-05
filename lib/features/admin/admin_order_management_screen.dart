@@ -5,6 +5,8 @@ import '../../core/auth/campus_api_client.dart';
 import '../../core/config/app_theme.dart';
 import '../../core/domain/campus_order_status_event.dart';
 import '../../core/orders/campus_order.dart';
+import 'data/admin_order_repository.dart';
+import 'domain/admin_order_workflow.dart';
 
 class AdminOrderManagementScreen extends StatefulWidget {
   const AdminOrderManagementScreen({super.key});
@@ -16,7 +18,7 @@ class AdminOrderManagementScreen extends StatefulWidget {
 
 class _AdminOrderManagementScreenState
     extends State<AdminOrderManagementScreen> {
-  final CampusApiClient _apiClient = CampusApiClient();
+  final AdminOrderRepository _repository = AdminOrderRepository();
   final TextEditingController _supplierController = TextEditingController();
   List<CampusOrder> _orders = const [];
   String _status = 'all';
@@ -53,7 +55,7 @@ class _AdminOrderManagementScreenState
       _error = null;
     });
     try {
-      final orders = await _apiClient.getOrders(
+      final orders = await _repository.list(
         await _token(),
         status: _status == 'all' ? null : _status,
         supplierId: _supplierController.text.trim(),
@@ -96,13 +98,7 @@ class _AdminOrderManagementScreenState
   }
 
   Future<void> _advance(CampusOrder order) async {
-    final next = switch (order.status) {
-      'placed' => 'accepted',
-      'accepted' => 'preparing',
-      'preparing' => 'ready',
-      'ready' => 'completed',
-      _ => null,
-    };
+    final next = nextAdminOrderStatus(order.status);
     if (next == null) return;
     final reason = TextEditingController();
     final confirmed = await showDialog<String>(
@@ -146,10 +142,9 @@ class _AdminOrderManagementScreenState
 
     setState(() => _busyId = order.id);
     try {
-      final updated = await _apiClient.updateOrderStatus(
+      final updated = await _repository.advance(
         await _token(),
-        order.id,
-        next,
+        order,
         reason: confirmed,
       );
       if (!mounted) return;
@@ -177,7 +172,7 @@ class _AdminOrderManagementScreenState
 
   Future<void> _history(CampusOrder order) async {
     try {
-      final events = await _apiClient.getOrderHistory(await _token(), order.id);
+      final events = await _repository.history(await _token(), order.id);
       if (!mounted) return;
       await showModalBottomSheet<void>(
         context: context,
@@ -254,19 +249,27 @@ class _AdminOrderManagementScreenState
         ),
       ],
     ),
-    body: _loading
-        ? const Center(child: CircularProgressIndicator())
-        : _error != null
-        ? Center(
-            child: FilledButton.tonalIcon(
-              onPressed: _load,
-              icon: const Icon(Icons.refresh_rounded),
-              label: Text(_error!),
-            ),
-          )
-        : RefreshIndicator(
-            onRefresh: _load,
-            child: ListView(
+    body: RefreshIndicator(
+      onRefresh: _load,
+      child: _loading
+          ? const Center(child: CircularProgressIndicator(semanticsLabel: 'Loading order management data'))
+          : _error != null
+          ? CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Center(
+                    child: FilledButton.tonalIcon(
+                      onPressed: _load,
+                      icon: const Icon(Icons.refresh_rounded),
+                      label: Text(_error!),
+                    ),
+                  ),
+                ),
+              ],
+            )
+          : ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
               children: [
@@ -496,7 +499,10 @@ class _AdminOrderManagementScreenState
                         ? const SizedBox(
                             width: 18,
                             height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              semanticsLabel: 'Updating order status',
+                            ),
                           )
                         : Text('Move to ${_nextLabel(order.status)}'),
                   ),
@@ -508,12 +514,15 @@ class _AdminOrderManagementScreenState
     );
   }
 
-  Widget _statusChip(String status) => Chip(
-    label: Text(_label(status)),
-    backgroundColor: _statusColor(status).withValues(alpha: 0.12),
-    labelStyle: TextStyle(
-      color: _statusColor(status),
-      fontWeight: FontWeight.w700,
+  Widget _statusChip(String status) => Semantics(
+    label: 'Order status: ${_label(status)}',
+    child: Chip(
+      label: Text(_label(status)),
+      backgroundColor: _statusColor(status).withValues(alpha: 0.12),
+      labelStyle: TextStyle(
+        color: _statusColor(status),
+        fontWeight: FontWeight.w700,
+      ),
     ),
   );
 

@@ -15,7 +15,7 @@ flutter run -d <android-device-id>
 flutter run --dart-define=CLERK_PUBLISHABLE_KEY=pk_test_aW52aXRpbmctY29sdC03OTkwLmNsZXJrLmFjY291bnRzLmRldiQ --dart-define=API_BASE_URL=https://campuskart-api-staging.campuskart7.workers.dev/api/v1
 ```
 
-Build a debug APK with `flutter build apk --debug`. Use `flutter devices` to see connected Android devices and emulators. Release builds need a project-owned signing configuration before distribution.
+Build a debug APK with `flutter build apk --debug`. Use `flutter devices` to see connected Android devices and emulators. Release builds require a project-owned signing configuration; see [`docs/ANDROID_RELEASE.md`](docs/ANDROID_RELEASE.md).
 
 Build the release APK with the ignored server environment's Clerk publishable key and the selected API server:
 
@@ -36,6 +36,10 @@ npm run dev
 ```
 
 The API listens on `127.0.0.1:3000` by default. Copy `.env.example` to `.env` and fill in the Clerk and Neon values. `GET /api/v1/health` checks liveness; `GET /api/v1/health/ready` checks Neon connectivity; `GET /api/v1/me` requires a verified Clerk session. Configure `CLERK_AUTHORIZED_PARTIES` for the native application according to the Clerk instance setup. All Clerk and Neon packages and secret credentials are kept in the server project; never place them in Flutter. Server-owned role authorization is implemented, but college gateway/network enforcement and live deployment verification remain required.
+
+## Continuous integration
+
+The GitHub Actions workflow at [`.github/workflows/ci.yml`](.github/workflows/ci.yml) checks Dart formatting, Flutter analysis and widget tests, an Android debug APK build, plus API typecheck, tests, and build. It runs on pushes and pull requests without application secrets. Its database concurrency and authenticated Clerk tests skip until a separate disposable Neon database and fresh test tokens are configured; see [`docs/AUTH_SETUP.md`](docs/AUTH_SETUP.md). A passing CI run does not establish production authentication or database behavior.
 
 ## Operations
 

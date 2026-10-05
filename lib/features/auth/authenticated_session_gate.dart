@@ -7,6 +7,8 @@ import '../../core/config/app_theme.dart';
 import '../home/home_screen.dart';
 import '../admin/admin_order_oversight_screen.dart';
 import '../supplier/supplier_dashboard_screen.dart';
+import 'data/campus_account_repository.dart';
+import 'session_expired_screen.dart';
 
 class AuthenticatedSessionGate extends StatefulWidget {
   const AuthenticatedSessionGate({super.key});
@@ -17,9 +19,10 @@ class AuthenticatedSessionGate extends StatefulWidget {
 }
 
 class _AuthenticatedSessionGateState extends State<AuthenticatedSessionGate> {
-  final CampusApiClient _apiClient = CampusApiClient();
+  final CampusAccountRepository _repository = CampusAccountRepository();
   bool _loading = true;
   String? _error;
+  bool _sessionExpired = false;
   CampusAccount? _account;
 
   @override
@@ -32,7 +35,7 @@ class _AuthenticatedSessionGateState extends State<AuthenticatedSessionGate> {
     final auth = ClerkAuth.of(context, listen: false);
     try {
       final token = (await auth.sessionToken()).jwt;
-      final account = await _apiClient.getCurrentAccount(token);
+      final account = await _repository.current(token);
       if (mounted) {
         setState(() {
           _loading = false;
@@ -41,7 +44,16 @@ class _AuthenticatedSessionGateState extends State<AuthenticatedSessionGate> {
         });
       }
     } on CampusApiException catch (error) {
-      if (error.statusCode == 401 || error.statusCode == 403) {
+      if (error.statusCode == 401) {
+        if (mounted) {
+          setState(() {
+            _loading = false;
+            _sessionExpired = true;
+          });
+        }
+        return;
+      }
+      if (error.statusCode == 403) {
         await auth.signOut();
         return;
       }
@@ -66,7 +78,20 @@ class _AuthenticatedSessionGateState extends State<AuthenticatedSessionGate> {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(
+        body: Center(
+          child: CircularProgressIndicator(
+            semanticsLabel: 'Restoring active session',
+          ),
+        ),
+      );
+    }
+    if (_sessionExpired) {
+      return SessionExpiredScreen(
+        onContinue: () async {
+          await ClerkAuth.of(context, listen: false).signOut();
+        },
+      );
     }
     if (_error != null) {
       return Scaffold(

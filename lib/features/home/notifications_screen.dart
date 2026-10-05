@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../core/auth/campus_api_client.dart';
 import '../../core/config/app_theme.dart';
 import '../../core/notifications/campus_notification.dart';
+import 'data/notification_repository.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
@@ -13,7 +14,7 @@ class NotificationsScreen extends StatefulWidget {
 }
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
-  final CampusApiClient _apiClient = CampusApiClient();
+  final NotificationRepository _repository = NotificationRepository();
   List<CampusNotification> _notifications = const [];
   bool _loading = true;
   String? _error;
@@ -34,7 +35,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         context,
         listen: false,
       ).sessionToken()).jwt;
-      final notifications = await _apiClient.getNotifications(token);
+      final notifications = await _repository.list(token);
       if (!mounted) return;
       setState(() => _notifications = notifications);
     } on CampusApiException catch (error) {
@@ -54,7 +55,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         context,
         listen: false,
       ).sessionToken()).jwt;
-      await _apiClient.markNotificationRead(token, notification.id);
+      await _repository.markRead(token, notification.id);
       if (!mounted) return;
       setState(() {
         _notifications = _notifications
@@ -85,35 +86,42 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: KartColors.surface,
     appBar: AppBar(title: const Text('Notifications')),
-    body: _loading
-        ? const Center(child: CircularProgressIndicator())
-        : _error != null
-        ? _buildError()
-        : RefreshIndicator(
-            onRefresh: _loadNotifications,
-            child: _notifications.isEmpty
-                ? ListView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    children: const [
-                      SizedBox(height: 180),
-                      Icon(
-                        Icons.notifications_none_rounded,
-                        size: 64,
-                        color: KartColors.muted,
-                      ),
-                      SizedBox(height: 16),
-                      Center(child: Text('No order updates yet')),
-                    ],
-                  )
-                : ListView.separated(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.all(16),
-                    itemCount: _notifications.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 8),
-                    itemBuilder: (_, index) =>
-                        _buildCard(_notifications[index]),
-                  ),
-          ),
+    body: RefreshIndicator(
+      onRefresh: _loadNotifications,
+      child: _loading
+          ? const Center(child: CircularProgressIndicator(semanticsLabel: 'Loading notifications'))
+          : _error != null
+          ? CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: _buildError(),
+                ),
+              ],
+            )
+          : _notifications.isEmpty
+          ? ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: const [
+                SizedBox(height: 180),
+                Icon(
+                  Icons.notifications_none_rounded,
+                  size: 64,
+                  color: KartColors.muted,
+                ),
+                SizedBox(height: 16),
+                Center(child: Text('No order updates yet')),
+              ],
+            )
+          : ListView.separated(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(16),
+              itemCount: _notifications.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 8),
+              itemBuilder: (_, index) => _buildCard(_notifications[index]),
+            ),
+    ),
   );
 
   Widget _buildError() => Center(
@@ -172,9 +180,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             ),
           ),
           if (!notification.isRead)
-            const Padding(
-              padding: EdgeInsets.only(left: 8, top: 4),
-              child: Icon(Icons.circle, size: 8, color: KartColors.primary),
+            Padding(
+              padding: const EdgeInsets.only(left: 8, top: 4),
+              child: Semantics(
+                label: 'Unread notification',
+                child: const Icon(Icons.circle, size: 8, color: KartColors.primary),
+              ),
             ),
         ],
       ),

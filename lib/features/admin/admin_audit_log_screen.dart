@@ -4,8 +4,8 @@ import 'package:clerk_flutter/clerk_flutter.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/admin/campus_audit_event.dart';
-import '../../core/auth/campus_api_client.dart';
 import '../../core/config/app_theme.dart';
+import 'data/admin_audit_repository.dart';
 
 class AdminAuditLogScreen extends StatefulWidget {
   const AdminAuditLogScreen({super.key});
@@ -15,7 +15,7 @@ class AdminAuditLogScreen extends StatefulWidget {
 }
 
 class _AdminAuditLogScreenState extends State<AdminAuditLogScreen> {
-  final _api = CampusApiClient();
+  final _repository = AdminAuditRepository();
   final _search = TextEditingController();
   List<CampusAuditEvent> _events = const [];
   String _source = 'all';
@@ -43,7 +43,7 @@ class _AdminAuditLogScreenState extends State<AdminAuditLogScreen> {
       _error = null;
     });
     try {
-      final events = await _api.getAuditEvents(
+      final events = await _repository.search(
         await _token(),
         source: _source,
         query: _search.text,
@@ -117,19 +117,27 @@ class _AdminAuditLogScreenState extends State<AdminAuditLogScreen> {
         ),
       ],
     ),
-    body: _loading
-        ? const Center(child: CircularProgressIndicator())
-        : _error != null
-        ? Center(
-            child: FilledButton.tonalIcon(
-              onPressed: _load,
-              icon: const Icon(Icons.refresh_rounded),
-              label: Text(_error!),
-            ),
-          )
-        : RefreshIndicator(
-            onRefresh: _load,
-            child: ListView(
+    body: RefreshIndicator(
+      onRefresh: _load,
+      child: _loading
+          ? const Center(child: CircularProgressIndicator(semanticsLabel: 'Loading audit records'))
+          : _error != null
+          ? CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Center(
+                    child: FilledButton.tonalIcon(
+                      onPressed: _load,
+                      icon: const Icon(Icons.refresh_rounded),
+                      label: Text(_error!),
+                    ),
+                  ),
+                ),
+              ],
+            )
+          : ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(16),
               children: [

@@ -323,75 +323,12 @@ orderRoutes.post('/', requireCampusRole('staff'), async (context) => {
   const orderReference = `CK-${crypto.randomUUID().replaceAll('-', '').slice(0, 8).toUpperCase()}`;
   const placementEventId = crypto.randomUUID();
   const pickupSchedule = resolvePickupSchedule(new Date(), context.env);
-  const sql = neon(databaseUrl);
   try {
-    const [transactionRows] = await sql.transaction((txn) => [txn.query(`
-      WITH existing AS (
-        SELECT id, order_reference, status, pickup_location, pickup_window, total_minor, created_at
-        FROM orders
-        WHERE clerk_user_id = $1 AND idempotency_key = $2
-      ),
-      cart AS (
-        SELECT ci.product_id, ci.quantity, p.name, p.supplier_id, p.price_minor, p.unit
-        FROM cart_items ci
-        JOIN catalog_products p ON p.id = ci.product_id
-        WHERE ci.clerk_user_id = $1
-      ),
-      eligible AS (
-        SELECT c.product_id
-        FROM cart c
-        JOIN catalog_products p ON p.id = c.product_id
-        WHERE p.status = 'published'
-          AND p.is_available = TRUE
-          AND p.stock_quantity >= c.quantity
-      ),
-      ready AS (
-        SELECT 1
-        WHERE NOT EXISTS (SELECT 1 FROM existing)
-          AND EXISTS (SELECT 1 FROM cart)
-          AND (SELECT COUNT(*) FROM eligible) = (SELECT COUNT(*) FROM cart)
-      ),
-      updated AS (
-        UPDATE catalog_products p
-        SET stock_quantity = p.stock_quantity - c.quantity, updated_at = NOW()
-        FROM cart c
-        WHERE p.id = c.product_id
-          AND EXISTS (SELECT 1 FROM ready)
-        RETURNING p.id
-      ),
-      inserted AS (
-        INSERT INTO orders (id, order_reference, clerk_user_id, status, pickup_location, pickup_window, total_minor, idempotency_key)
-        SELECT $3, $4, $1, 'placed', $6, $7,
-               SUM(c.price_minor * c.quantity), $2
-        FROM cart c
-        JOIN updated u ON u.id = c.product_id
-        RETURNING id, order_reference, status, pickup_location, pickup_window, total_minor, created_at
-      ),
-      placed_event AS (
-        INSERT INTO order_status_events (id, order_id, from_status, to_status, actor_clerk_user_id, reason)
-        SELECT $5, id, NULL, 'placed', $1, 'Order placed by staff' FROM inserted
-      ),
-      payment AS (
-        INSERT INTO payment_records (order_id, method, status)
-        SELECT id, 'pay_at_pickup', 'pending' FROM inserted
-      ),
-      inserted_items AS (
-        INSERT INTO order_items (order_id, product_id, product_name, supplier_id, unit_price_minor, unit, quantity)
-        SELECT i.id, c.product_id, c.name, c.supplier_id, c.price_minor, c.unit, c.quantity
-        FROM inserted i CROSS JOIN cart c
-        RETURNING order_id
-      ),
-      cleared AS (
-        DELETE FROM cart_items
-        WHERE clerk_user_id = $1 AND EXISTS (SELECT 1 FROM inserted)
-      )
-      SELECT * FROM existing
-      UNION ALL
-      SELECT * FROM inserted
-    `, [clerkUserId, idempotencyKey, orderId, orderReference, placementEventId,
-      pickupSchedule.pickupLocation, pickupSchedule.pickupWindow])]);
-
-    const rows = transactionRows ?? [];
+    const rows = await neon(databaseUrl).query(
+      'SELECT * FROM campus_place_order($1, $2, $3, $4, $5, $6, $7)',
+      [clerkUserId, idempotencyKey, orderId, orderReference, placementEventId,
+        pickupSchedule.pickupLocation, pickupSchedule.pickupWindow],
+    );
     if (rows[0]) return context.json({ order: orderResponse(rows[0] as never) });
     const cart = await queryDatabase<{ product_id: string; quantity: number; stock_quantity: number }>(
       databaseUrl,

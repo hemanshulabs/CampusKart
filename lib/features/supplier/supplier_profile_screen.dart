@@ -2,8 +2,8 @@ import 'package:clerk_flutter/clerk_flutter.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/auth/campus_account.dart';
-import '../../core/auth/campus_api_client.dart';
 import '../../core/config/app_theme.dart';
+import 'data/supplier_workspace_repository.dart';
 import '../auth/get_started_screen.dart';
 
 class SupplierProfileScreen extends StatefulWidget {
@@ -14,7 +14,7 @@ class SupplierProfileScreen extends StatefulWidget {
 }
 
 class _SupplierProfileScreenState extends State<SupplierProfileScreen> {
-  final CampusApiClient _apiClient = CampusApiClient();
+  final SupplierWorkspaceRepository _repository = SupplierWorkspaceRepository();
   CampusAccount? _account;
   bool _loading = true;
   String? _error;
@@ -34,7 +34,7 @@ class _SupplierProfileScreenState extends State<SupplierProfileScreen> {
       _error = null;
     });
     try {
-      final account = await _apiClient.getCurrentAccount(await _token());
+      final account = await _repository.account(await _token());
       if (!mounted) return;
       setState(() {
         _account = account;
@@ -73,13 +73,21 @@ class _SupplierProfileScreenState extends State<SupplierProfileScreen> {
         ),
       ],
     ),
-    body: _loading
-        ? const Center(child: CircularProgressIndicator())
-        : _error != null
-        ? _errorState()
-        : RefreshIndicator(
-            onRefresh: _loadAccount,
-            child: ListView(
+    body: RefreshIndicator(
+      onRefresh: _loadAccount,
+      child: _loading
+          ? const Center(child: CircularProgressIndicator(semanticsLabel: 'Loading supplier profile'))
+          : _error != null
+          ? CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: _errorState(),
+                ),
+              ],
+            )
+          : ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
               children: [

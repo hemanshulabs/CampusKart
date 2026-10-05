@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../core/auth/campus_api_client.dart';
 import '../../core/config/app_theme.dart';
 import '../../core/orders/campus_order.dart';
+import 'data/staff_order_repository.dart';
 import 'help_support_screen.dart';
 import 'order_tracking_screen.dart';
 import '../cart/shopping_cart_screen.dart';
@@ -18,7 +19,7 @@ class OrderDetailsScreen extends StatefulWidget {
 }
 
 class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
-  final CampusApiClient _apiClient = CampusApiClient();
+  final StaffOrderRepository _repository = StaffOrderRepository();
   late CampusOrder _order = widget.order;
   bool _loading = true;
   bool _reordering = false;
@@ -40,7 +41,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
         context,
         listen: false,
       ).sessionToken()).jwt;
-      final order = await _apiClient.getOrder(token, _order.id);
+      final order = await _repository.get(token, _order.id);
       if (!mounted) return;
       setState(() => _order = order);
     } on CampusApiException catch (error) {
@@ -62,17 +63,24 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
         TextButton(
           onPressed: () => Navigator.push(
             context,
-            MaterialPageRoute(builder: (_) => const HelpSupportScreen()),
+            MaterialPageRoute(
+              builder: (_) => HelpSupportScreen(initialOrder: _order),
+            ),
           ),
           child: const Text('Help'),
         ),
       ],
     ),
-    body: _error != null
-        ? _buildError()
-        : RefreshIndicator(
-            onRefresh: _loadOrder,
-            child: ListView(
+    body: RefreshIndicator(
+      onRefresh: _loadOrder,
+      child: _error != null
+          ? CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverFillRemaining(hasScrollBody: false, child: _buildError()),
+              ],
+            )
+          : ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(16),
               children: [
@@ -105,16 +113,22 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                       ? const SizedBox(
                           width: 18,
                           height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            semanticsLabel: 'Adding to basket',
+                          ),
                         )
                       : const Icon(Icons.replay_rounded),
                   label: Text(_reordering ? 'Adding to basket…' : 'Reorder'),
                 ),
               ],
             ),
-          ),
+    ),
     bottomNavigationBar: _loading
-        ? const LinearProgressIndicator(minHeight: 2)
+        ? Semantics(
+            label: 'Refreshing order details',
+            child: LinearProgressIndicator(minHeight: 2),
+          )
         : null,
   );
 
@@ -210,40 +224,23 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
 
   Future<void> _reorder() async {
     setState(() => _reordering = true);
-    final unavailable = <String>[];
-    var added = 0;
     try {
       final token = (await ClerkAuth.of(
         context,
         listen: false,
       ).sessionToken()).jwt;
-      final currentCart = await _apiClient.getCart(token);
-      final existing = {
-        for (final item in currentCart.items) item.productId: item.quantity,
-      };
-      for (final item in _order.items) {
-        try {
-          await _apiClient.updateCartItem(
-            token,
-            item.productId,
-            (existing[item.productId] ?? 0) + item.quantity,
-          );
-          added++;
-        } on CampusApiException {
-          unavailable.add(item.productName);
-        }
-      }
+      final result = await _repository.addPreviousItemsToCart(token, _order);
       if (!mounted) return;
-      if (added > 0) {
+      if (result.addedCount > 0) {
         await Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => const ShoppingCartScreen()),
         );
       }
       if (!mounted) return;
-      final message = unavailable.isEmpty
+      final message = result.unavailableNames.isEmpty
           ? 'Previous items were added to your basket.'
-          : '$added item(s) added. Unavailable: ${unavailable.join(', ')}.';
+          : '${result.addedCount} item(s) added. Unavailable: ${result.unavailableNames.join(', ')}.';
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(message)));
@@ -328,17 +325,20 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
     ],
   );
 
-  Widget _statusChip(String status) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-    decoration: BoxDecoration(
-      color: const Color(0xFFE8F3EF),
-      borderRadius: BorderRadius.circular(8),
-    ),
-    child: Text(
-      _statusLabel(status),
-      style: const TextStyle(
-        color: Color(0xFF17634A),
-        fontWeight: FontWeight.w700,
+  Widget _statusChip(String status) => Semantics(
+    label: 'Order status: ${_statusLabel(status)}',
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: const Color(0xFFE8F3EF),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        _statusLabel(status),
+        style: const TextStyle(
+          color: Color(0xFF17634A),
+          fontWeight: FontWeight.w700,
+        ),
       ),
     ),
   );

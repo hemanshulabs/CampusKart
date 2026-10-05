@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../core/auth/campus_api_client.dart';
 import '../../core/catalog/campus_supplier_product.dart';
 import '../../core/config/app_theme.dart';
+import 'data/supplier_workspace_repository.dart';
 import 'supplier_add_product_screen.dart';
 import 'supplier_edit_product_screen.dart';
 
@@ -16,7 +17,7 @@ class SupplierProductListScreen extends StatefulWidget {
 }
 
 class _SupplierProductListScreenState extends State<SupplierProductListScreen> {
-  final CampusApiClient _apiClient = CampusApiClient();
+  final SupplierWorkspaceRepository _repository = SupplierWorkspaceRepository();
   final TextEditingController _searchController = TextEditingController();
   List<CampusSupplierProduct> _products = const [];
   bool _loading = true;
@@ -45,7 +46,7 @@ class _SupplierProductListScreenState extends State<SupplierProductListScreen> {
         context,
         listen: false,
       ).sessionToken()).jwt;
-      final products = await _apiClient.getSupplierProducts(token);
+      final products = await _repository.products(token);
       if (mounted) setState(() => _products = products);
     } on CampusApiException catch (error) {
       if (mounted) setState(() => _error = error.message);
@@ -101,13 +102,21 @@ class _SupplierProductListScreenState extends State<SupplierProductListScreen> {
         icon: const Icon(Icons.add_rounded),
         label: const Text('Add product'),
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-          ? _buildError()
-          : RefreshIndicator(
-              onRefresh: _loadProducts,
-              child: ListView(
+      body: RefreshIndicator(
+        onRefresh: _loadProducts,
+        child: _loading
+            ? const Center(child: CircularProgressIndicator(semanticsLabel: 'Loading supplier products'))
+            : _error != null
+            ? CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: _buildError(),
+                  ),
+                ],
+              )
+            : ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
                 children: [
@@ -313,18 +322,21 @@ class _SupplierProductListScreenState extends State<SupplierProductListScreen> {
     ),
   );
 
-  Widget _statusChip(String status) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-    decoration: BoxDecoration(
-      color: _statusColor(status).withValues(alpha: 0.12),
-      borderRadius: BorderRadius.circular(7),
-    ),
-    child: Text(
-      _label(status),
-      style: TextStyle(
-        color: _statusColor(status),
-        fontSize: 11,
-        fontWeight: FontWeight.w800,
+  Widget _statusChip(String status) => Semantics(
+    label: 'Product status: ${_label(status)}',
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      decoration: BoxDecoration(
+        color: _statusColor(status).withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(7),
+      ),
+      child: Text(
+        _label(status),
+        style: TextStyle(
+          color: _statusColor(status),
+          fontSize: 11,
+          fontWeight: FontWeight.w800,
+        ),
       ),
     ),
   );

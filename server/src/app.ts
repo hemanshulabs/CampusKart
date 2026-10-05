@@ -11,6 +11,7 @@ import { accountAdminRoutes } from './modules/admin/account.routes.js';
 import { supplierAdminRoutes } from './modules/admin/supplier.routes.js';
 import { paymentAdminRoutes } from './modules/admin/payment.routes.js';
 import { auditAdminRoutes } from './modules/admin/audit.routes.js';
+import { supportRoutes, supportAdminRoutes } from './modules/support/support.routes.js';
 import type { AppEnv } from './types.js';
 
 export const app = new Hono<AppEnv>().basePath('/api/v1');
@@ -30,6 +31,8 @@ app.route('/admin/accounts', accountAdminRoutes);
 app.route('/admin/suppliers', supplierAdminRoutes);
 app.route('/admin/payments', paymentAdminRoutes);
 app.route('/admin/audit', auditAdminRoutes);
+app.route('/support', supportRoutes);
+app.route('/admin/support', supportAdminRoutes);
 
 app.notFound((context) => context.json({ error: 'Not found' }, 404));
 app.onError((error, context) => {

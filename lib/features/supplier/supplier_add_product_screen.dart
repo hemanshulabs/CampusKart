@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import '../../core/auth/campus_api_client.dart';
 import '../../core/catalog/catalog_category.dart';
 import '../../core/config/app_theme.dart';
+import 'data/supplier_workspace_repository.dart';
+import 'domain/supplier_workflow.dart';
 
 class SupplierAddProductScreen extends StatefulWidget {
   const SupplierAddProductScreen({super.key});
@@ -15,7 +17,7 @@ class SupplierAddProductScreen extends StatefulWidget {
 
 class _SupplierAddProductScreenState extends State<SupplierAddProductScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _apiClient = CampusApiClient();
+  final _repository = SupplierWorkspaceRepository();
   final _nameController = TextEditingController();
   final _priceController = TextEditingController();
   final _unitController = TextEditingController(text: 'piece');
@@ -51,7 +53,7 @@ class _SupplierAddProductScreenState extends State<SupplierAddProductScreen> {
         context,
         listen: false,
       ).sessionToken()).jwt;
-      final categories = await _apiClient.getCategories(token);
+      final categories = await _repository.categories(token);
       if (!mounted) return;
       setState(() {
         _categories = categories;
@@ -84,15 +86,17 @@ class _SupplierAddProductScreenState extends State<SupplierAddProductScreen> {
         context,
         listen: false,
       ).sessionToken()).jwt;
-      await _apiClient.createSupplierProduct(
+      await _repository.createProduct(
         token,
-        name: _nameController.text.trim(),
-        categoryId: _categoryId!,
-        priceMinor: _parsePriceMinor(_priceController.text)!,
-        unit: _unitController.text.trim(),
-        stockQuantity: int.parse(_stockController.text.trim()),
-        description: _descriptionController.text,
-        imageUrl: _imageUrlController.text,
+        SupplierProductDraft(
+          name: _nameController.text.trim(),
+          categoryId: _categoryId!,
+          priceMinor: parseSupplierPriceMinor(_priceController.text)!,
+          unit: _unitController.text.trim(),
+          stockQuantity: int.parse(_stockController.text.trim()),
+          description: _descriptionController.text,
+          imageUrl: _imageUrlController.text,
+        ),
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -109,15 +113,6 @@ class _SupplierAddProductScreenState extends State<SupplierAddProductScreen> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
-  }
-
-  int? _parsePriceMinor(String value) {
-    final normalized = value.trim();
-    if (!RegExp(r'^\d+(\.\d{1,2})?$').hasMatch(normalized)) return null;
-    final parts = normalized.split('.');
-    final whole = int.parse(parts.first);
-    final fraction = parts.length == 1 ? '00' : parts[1].padRight(2, '0');
-    return whole * 100 + int.parse(fraction);
   }
 
   void _showError(String message) {
@@ -148,7 +143,7 @@ class _SupplierAddProductScreenState extends State<SupplierAddProductScreen> {
           ),
           const SizedBox(height: 12),
           _loadingCategories
-              ? const LinearProgressIndicator()
+              ? const LinearProgressIndicator(semanticsLabel: 'Loading categories')
               : _categoryError != null
               ? _buildCategoryError()
               : DropdownButtonFormField<String>(
@@ -183,7 +178,8 @@ class _SupplierAddProductScreenState extends State<SupplierAddProductScreen> {
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
-                  validator: (value) => _parsePriceMinor(value ?? '') == null
+                  validator: (value) =>
+                      parseSupplierPriceMinor(value ?? '') == null
                       ? 'Enter a valid price'
                       : null,
                 ),
@@ -264,6 +260,7 @@ class _SupplierAddProductScreenState extends State<SupplierAddProductScreen> {
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
                         color: Colors.white,
+                        semanticsLabel: 'Submitting product',
                       ),
                     )
                   : const Icon(Icons.send_rounded),

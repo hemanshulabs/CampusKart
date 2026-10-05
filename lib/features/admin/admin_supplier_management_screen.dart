@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../core/admin/campus_supplier_organization.dart';
 import '../../core/auth/campus_api_client.dart';
 import '../../core/config/app_theme.dart';
+import 'data/admin_supplier_repository.dart';
 
 class AdminSupplierManagementScreen extends StatefulWidget {
   const AdminSupplierManagementScreen({super.key});
@@ -15,7 +16,7 @@ class AdminSupplierManagementScreen extends StatefulWidget {
 
 class _AdminSupplierManagementScreenState
     extends State<AdminSupplierManagementScreen> {
-  final CampusApiClient _apiClient = CampusApiClient();
+  final AdminSupplierRepository _repository = AdminSupplierRepository();
   List<CampusSupplierOrganization> _suppliers = const [];
   String _filter = 'all';
   bool _loading = true;
@@ -37,7 +38,7 @@ class _AdminSupplierManagementScreenState
       _error = null;
     });
     try {
-      final suppliers = await _apiClient.getSupplierOrganizations(
+      final suppliers = await _repository.list(
         await _token(),
         status: _filter == 'all' ? null : _filter,
       );
@@ -144,14 +145,13 @@ class _AdminSupplierManagementScreenState
                             }
                             setSheetState(() => saving = true);
                             try {
-                              final created = await _apiClient
-                                  .createSupplierOrganization(
-                                    await _token(),
-                                    name: name.text.trim(),
-                                    contactName: contactName.text.trim(),
-                                    contactEmail: contactEmail.text.trim(),
-                                    reason: reason.text.trim(),
-                                  );
+                              final created = await _repository.register(
+                                await _token(),
+                                name: name.text.trim(),
+                                contactName: contactName.text.trim(),
+                                contactEmail: contactEmail.text.trim(),
+                                reason: reason.text.trim(),
+                              );
                               if (!mounted) return;
                               setState(() {
                                 if (_filter == 'all' ||
@@ -183,7 +183,10 @@ class _AdminSupplierManagementScreenState
                         ? const SizedBox(
                             width: 20,
                             height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              semanticsLabel: 'Registering pending supplier',
+                            ),
                           )
                         : const Text('Register pending supplier'),
                   ),
@@ -250,13 +253,12 @@ class _AdminSupplierManagementScreenState
                       setDialogState(() => saving = true);
                       setState(() => _busyId = supplier.id);
                       try {
-                        final updated = await _apiClient
-                            .updateSupplierOrganizationStatus(
-                              await _token(),
-                              supplier.id,
-                              status: nextStatus,
-                              reason: reason.text.trim(),
-                            );
+                        final updated = await _repository.setStatus(
+                          await _token(),
+                          supplier.id,
+                          status: nextStatus,
+                          reason: reason.text.trim(),
+                        );
                         if (!mounted) return;
                         setState(() {
                           _busyId = null;
@@ -293,7 +295,10 @@ class _AdminSupplierManagementScreenState
                   ? const SizedBox(
                       width: 18,
                       height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        semanticsLabel: 'Updating supplier status',
+                      ),
                     )
                   : Text(_label(nextStatus)),
             ),
@@ -323,13 +328,21 @@ class _AdminSupplierManagementScreenState
       icon: const Icon(Icons.add_business_outlined),
       label: const Text('Register supplier'),
     ),
-    body: _loading
-        ? const Center(child: CircularProgressIndicator())
-        : _error != null
-        ? _errorState()
-        : RefreshIndicator(
-            onRefresh: _load,
-            child: ListView(
+    body: RefreshIndicator(
+      onRefresh: _load,
+      child: _loading
+          ? const Center(child: CircularProgressIndicator(semanticsLabel: 'Loading supplier management data'))
+          : _error != null
+          ? CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: _errorState(),
+                ),
+              ],
+            )
+          : ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 92),
               children: [
@@ -470,7 +483,10 @@ class _AdminSupplierManagementScreenState
                     ? const SizedBox(
                         width: 18,
                         height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          semanticsLabel: 'Updating organization',
+                        ),
                       )
                     : Text(_actionLabel(supplier.status)),
               ),
@@ -481,17 +497,20 @@ class _AdminSupplierManagementScreenState
     );
   }
 
-  Widget _statusChip(String status) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-    decoration: BoxDecoration(
-      color: _statusColor(status).withValues(alpha: 0.13),
-      borderRadius: BorderRadius.circular(8),
-    ),
-    child: Text(
-      _label(status),
-      style: TextStyle(
-        color: _statusColor(status),
-        fontWeight: FontWeight.w800,
+  Widget _statusChip(String status) => Semantics(
+    label: 'Supplier status: ${_label(status)}',
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      decoration: BoxDecoration(
+        color: _statusColor(status).withValues(alpha: 0.13),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        _label(status),
+        style: TextStyle(
+          color: _statusColor(status),
+          fontWeight: FontWeight.w800,
+        ),
       ),
     ),
   );

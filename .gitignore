@@ -39,6 +39,9 @@ migrate_working_dir/
 /server/.dev.vars
 /server/.dev.vars.*
 !/server/.dev.vars.example
+/android/key.properties
+*.jks
+*.keystore
 /coverage/
 
 # Symbolication related

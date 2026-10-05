@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../core/auth/campus_api_client.dart';
 import '../../core/catalog/campus_catalog_review_product.dart';
 import '../../core/config/app_theme.dart';
+import 'data/admin_catalog_repository.dart';
 
 class AdminCatalogReviewScreen extends StatefulWidget {
   const AdminCatalogReviewScreen({super.key});
@@ -14,7 +15,7 @@ class AdminCatalogReviewScreen extends StatefulWidget {
 }
 
 class _AdminCatalogReviewScreenState extends State<AdminCatalogReviewScreen> {
-  final CampusApiClient _apiClient = CampusApiClient();
+  final AdminCatalogRepository _repository = AdminCatalogRepository();
   List<CampusCatalogReviewProduct> _products = const [];
   bool _loading = true;
   String? _error;
@@ -35,9 +36,7 @@ class _AdminCatalogReviewScreenState extends State<AdminCatalogReviewScreen> {
       _error = null;
     });
     try {
-      final products = await _apiClient.getCatalogReviewProducts(
-        await _token(),
-      );
+      final products = await _repository.reviewQueue(await _token());
       if (!mounted) return;
       setState(() {
         _products = products;
@@ -62,7 +61,7 @@ class _AdminCatalogReviewScreenState extends State<AdminCatalogReviewScreen> {
 
     setState(() => _busyProductId = product.id);
     try {
-      await _apiClient.reviewCatalogProduct(await _token(), product.id, action);
+      await _repository.reviewProduct(await _token(), product.id, action);
       if (!mounted) return;
       setState(() {
         _products = [
@@ -126,32 +125,45 @@ class _AdminCatalogReviewScreenState extends State<AdminCatalogReviewScreen> {
         ),
       ],
     ),
-    body: _loading
-        ? const Center(child: CircularProgressIndicator())
-        : _error != null
-        ? _errorState()
-        : _products.isEmpty
-        ? RefreshIndicator(
-            onRefresh: _loadQueue,
-            child: ListView(
+    body: RefreshIndicator(
+      onRefresh: _loadQueue,
+      child: _loading
+          ? const Center(child: CircularProgressIndicator(semanticsLabel: 'Loading catalog review queue'))
+          : _error != null
+          ? CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
-              children: const [
-                SizedBox(height: 150),
-                Icon(Icons.task_alt_rounded, size: 54, color: KartColors.muted),
-                SizedBox(height: 12),
-                Center(child: Text('No products are waiting for review.')),
+              slivers: [
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: _errorState(),
+                ),
               ],
-            ),
-          )
-        : RefreshIndicator(
-            onRefresh: _loadQueue,
-            child: ListView.separated(
+            )
+          : _products.isEmpty
+          ? CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: const [
+                      Icon(Icons.task_alt_rounded, size: 54, color: KartColors.muted),
+                      SizedBox(height: 12),
+                      Text('No products are waiting for review.'),
+                    ],
+                  ),
+                ),
+              ],
+            )
+          : ListView.separated(
+              physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
               itemCount: _products.length,
               separatorBuilder: (context, index) => const SizedBox(height: 12),
               itemBuilder: (context, index) => _productCard(_products[index]),
             ),
-          ),
+    ),
   );
 
   Widget _errorState() => Center(
@@ -230,7 +242,10 @@ class _AdminCatalogReviewScreenState extends State<AdminCatalogReviewScreen> {
                       ? const SizedBox(
                           width: 18,
                           height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            semanticsLabel: 'Submitting review decision',
+                          ),
                         )
                       : const Text('Approve'),
                 ),
@@ -242,12 +257,15 @@ class _AdminCatalogReviewScreenState extends State<AdminCatalogReviewScreen> {
     );
   }
 
-  Widget _statusChip(String status) => Chip(
-    label: Text(_label(status)),
-    backgroundColor: const Color(0xFFFFF3D6),
-    labelStyle: const TextStyle(
-      color: Color(0xFF8A5A00),
-      fontWeight: FontWeight.w700,
+  Widget _statusChip(String status) => Semantics(
+    label: 'Review status: ${_label(status)}',
+    child: Chip(
+      label: Text(_label(status)),
+      backgroundColor: const Color(0xFFFFF3D6),
+      labelStyle: const TextStyle(
+        color: Color(0xFF8A5A00),
+        fontWeight: FontWeight.w700,
+      ),
     ),
   );
 

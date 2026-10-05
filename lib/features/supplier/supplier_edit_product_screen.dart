@@ -5,6 +5,8 @@ import '../../core/auth/campus_api_client.dart';
 import '../../core/catalog/catalog_category.dart';
 import '../../core/catalog/campus_supplier_product.dart';
 import '../../core/config/app_theme.dart';
+import 'data/supplier_workspace_repository.dart';
+import 'domain/supplier_workflow.dart';
 
 class SupplierEditProductScreen extends StatefulWidget {
   const SupplierEditProductScreen({super.key, required this.product});
@@ -18,7 +20,7 @@ class SupplierEditProductScreen extends StatefulWidget {
 
 class _SupplierEditProductScreenState extends State<SupplierEditProductScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _apiClient = CampusApiClient();
+  final _repository = SupplierWorkspaceRepository();
   late final _name = TextEditingController(text: widget.product.name);
   late final _price = TextEditingController(
     text: (widget.product.priceMinor / 100).toStringAsFixed(2),
@@ -58,7 +60,7 @@ class _SupplierEditProductScreenState extends State<SupplierEditProductScreen> {
         context,
         listen: false,
       ).sessionToken()).jwt;
-      final categories = await _apiClient.getCategories(token);
+      final categories = await _repository.categories(token);
       if (!mounted) return;
       setState(() {
         _categories = categories;
@@ -88,16 +90,18 @@ class _SupplierEditProductScreenState extends State<SupplierEditProductScreen> {
         context,
         listen: false,
       ).sessionToken()).jwt;
-      await _apiClient.updateSupplierProduct(
+      await _repository.updateProduct(
         token,
         widget.product.id,
-        name: _name.text.trim(),
-        categoryId: _categoryId!,
-        priceMinor: _parsePriceMinor(_price.text)!,
-        unit: _unit.text.trim(),
-        stockQuantity: int.parse(_stock.text.trim()),
-        description: _description.text,
-        imageUrl: _imageUrl.text,
+        SupplierProductDraft(
+          name: _name.text.trim(),
+          categoryId: _categoryId!,
+          priceMinor: parseSupplierPriceMinor(_price.text)!,
+          unit: _unit.text.trim(),
+          stockQuantity: int.parse(_stock.text.trim()),
+          description: _description.text,
+          imageUrl: _imageUrl.text,
+        ),
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -109,14 +113,6 @@ class _SupplierEditProductScreenState extends State<SupplierEditProductScreen> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
-  }
-
-  int? _parsePriceMinor(String value) {
-    final normalized = value.trim();
-    if (!RegExp(r'^\d+(\.\d{1,2})?$').hasMatch(normalized)) return null;
-    final parts = normalized.split('.');
-    return int.parse(parts.first) * 100 +
-        int.parse((parts.length == 1 ? '00' : parts[1].padRight(2, '0')));
   }
 
   void _showError(String message) => ScaffoldMessenger.of(
@@ -131,7 +127,7 @@ class _SupplierEditProductScreenState extends State<SupplierEditProductScreen> {
       backgroundColor: KartColors.surface,
     ),
     body: _loading
-        ? const Center(child: CircularProgressIndicator())
+        ? const Center(child: CircularProgressIndicator(semanticsLabel: 'Loading product details'))
         : _error != null
         ? Center(
             child: FilledButton.tonalIcon(
@@ -192,7 +188,7 @@ class _SupplierEditProductScreenState extends State<SupplierEditProductScreen> {
                           decimal: true,
                         ),
                         validator: (value) =>
-                            _parsePriceMinor(value ?? '') == null
+                            parseSupplierPriceMinor(value ?? '') == null
                             ? 'Enter a valid price'
                             : null,
                       ),
@@ -244,6 +240,7 @@ class _SupplierEditProductScreenState extends State<SupplierEditProductScreen> {
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
                               color: Colors.white,
+                              semanticsLabel: 'Saving product',
                             ),
                           )
                         : const Icon(Icons.save_rounded),
