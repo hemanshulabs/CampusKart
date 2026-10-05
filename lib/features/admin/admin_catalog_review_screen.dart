@@ -1,0 +1,256 @@
+import 'package:clerk_flutter/clerk_flutter.dart';
+import 'package:flutter/material.dart';
+
+import '../../core/auth/campus_api_client.dart';
+import '../../core/catalog/campus_catalog_review_product.dart';
+import '../../core/config/app_theme.dart';
+
+class AdminCatalogReviewScreen extends StatefulWidget {
+  const AdminCatalogReviewScreen({super.key});
+
+  @override
+  State<AdminCatalogReviewScreen> createState() =>
+      _AdminCatalogReviewScreenState();
+}
+
+class _AdminCatalogReviewScreenState extends State<AdminCatalogReviewScreen> {
+  final CampusApiClient _apiClient = CampusApiClient();
+  List<CampusCatalogReviewProduct> _products = const [];
+  bool _loading = true;
+  String? _error;
+  String? _busyProductId;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadQueue());
+  }
+
+  Future<String> _token() async =>
+      (await ClerkAuth.of(context, listen: false).sessionToken()).jwt;
+
+  Future<void> _loadQueue() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final products = await _apiClient.getCatalogReviewProducts(
+        await _token(),
+      );
+      if (!mounted) return;
+      setState(() {
+        _products = products;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = 'Unable to load the catalog review queue.';
+      });
+      debugPrint('CampusKart admin catalog review failed: $error');
+    }
+  }
+
+  Future<void> _review(
+    CampusCatalogReviewProduct product,
+    String action,
+  ) async {
+    final confirmed = await _confirmAction(product, action);
+    if (!confirmed || !mounted) return;
+
+    setState(() => _busyProductId = product.id);
+    try {
+      await _apiClient.reviewCatalogProduct(await _token(), product.id, action);
+      if (!mounted) return;
+      setState(() {
+        _products = [
+          for (final item in _products)
+            if (item.id != product.id) item,
+        ];
+        _busyProductId = null;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Product ${_label(action).toLowerCase()}.')),
+      );
+    } on CampusApiException catch (error) {
+      if (!mounted) return;
+      setState(() => _busyProductId = null);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.message)));
+    }
+  }
+
+  Future<bool> _confirmAction(
+    CampusCatalogReviewProduct product,
+    String action,
+  ) async {
+    final destructive = action == 'reject';
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('${_label(action)} product?'),
+        content: Text(
+          destructive
+              ? 'Reject ${product.name} and remove it from the pending review queue?'
+              : 'Publish ${product.name} so approved staff can see it when available?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(_label(action)),
+          ),
+        ],
+      ),
+    );
+    return result ?? false;
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: KartColors.surface,
+    appBar: AppBar(
+      title: const Text('Catalog review'),
+      backgroundColor: KartColors.surface,
+      actions: [
+        IconButton(
+          tooltip: 'Refresh review queue',
+          onPressed: _loading ? null : _loadQueue,
+          icon: const Icon(Icons.refresh_rounded),
+        ),
+      ],
+    ),
+    body: _loading
+        ? const Center(child: CircularProgressIndicator())
+        : _error != null
+        ? _errorState()
+        : _products.isEmpty
+        ? RefreshIndicator(
+            onRefresh: _loadQueue,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: const [
+                SizedBox(height: 150),
+                Icon(Icons.task_alt_rounded, size: 54, color: KartColors.muted),
+                SizedBox(height: 12),
+                Center(child: Text('No products are waiting for review.')),
+              ],
+            ),
+          )
+        : RefreshIndicator(
+            onRefresh: _loadQueue,
+            child: ListView.separated(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+              itemCount: _products.length,
+              separatorBuilder: (context, index) => const SizedBox(height: 12),
+              itemBuilder: (context, index) => _productCard(_products[index]),
+            ),
+          ),
+  );
+
+  Widget _errorState() => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(
+            Icons.cloud_off_rounded,
+            size: 42,
+            color: KartColors.muted,
+          ),
+          const SizedBox(height: 12),
+          Text(_error!, textAlign: TextAlign.center),
+          const SizedBox(height: 16),
+          FilledButton.tonalIcon(
+            onPressed: _loadQueue,
+            icon: const Icon(Icons.refresh_rounded),
+            label: const Text('Try again'),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _productCard(CampusCatalogReviewProduct product) {
+    final busy = _busyProductId == product.id;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: KartColors.canvas,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  product.name,
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              _statusChip(product.status),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            '${product.formattedPrice} / ${product.unit}',
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Supplier: ${product.supplierId}  •  Stock: ${product.stockQuantity}',
+            style: const TextStyle(color: KartColors.muted),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: busy ? null : () => _review(product, 'reject'),
+                  child: const Text('Reject'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton(
+                  onPressed: busy ? null : () => _review(product, 'approve'),
+                  child: busy
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('Approve'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _statusChip(String status) => Chip(
+    label: Text(_label(status)),
+    backgroundColor: const Color(0xFFFFF3D6),
+    labelStyle: const TextStyle(
+      color: Color(0xFF8A5A00),
+      fontWeight: FontWeight.w700,
+    ),
+  );
+
+  String _label(String value) =>
+      value.isEmpty ? value : '${value[0].toUpperCase()}${value.substring(1)}';
+}

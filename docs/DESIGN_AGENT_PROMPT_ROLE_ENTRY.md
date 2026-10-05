@@ -1,0 +1,1 @@
+Update the role-aware entry UI in `lib/features/auth/get_started_screen.dart` (Get Started) and `lib/features/auth/sign_in_screen.dart` (CampusKart sign-in) to clearly communicate shared approved-account access while preserving the existing CampusKart visual language, accessibility, and server-owned role routing.

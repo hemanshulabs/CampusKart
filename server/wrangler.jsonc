@@ -1,0 +1,25 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "campuskart-api",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-10-04",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1
+  },
+  "env": {
+    "staging": {
+      "name": "campuskart-api-staging",
+      "vars": {
+        "APP_ENVIRONMENT": "staging"
+      }
+    },
+    "production": {
+      "name": "campuskart-api-production",
+      "vars": {
+        "APP_ENVIRONMENT": "production"
+      }
+    }
+  }
+}
