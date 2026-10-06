@@ -329,7 +329,9 @@ class _SupplierEditProductScreenState extends State<SupplierEditProductScreen> {
               isExpired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
               size: 42,
               color: KartColors.muted,
-              semanticLabel: isExpired ? 'Session expired' : 'Categories unavailable',
+              semanticLabel: isExpired
+                  ? 'Session expired'
+                  : 'Categories unavailable',
             ),
             const SizedBox(height: 14),
             Text(
@@ -349,7 +351,9 @@ class _SupplierEditProductScreenState extends State<SupplierEditProductScreen> {
                       );
                     }
                   : _loadCategories,
-              icon: Icon(isExpired ? Icons.login_rounded : Icons.refresh_rounded),
+              icon: Icon(
+                isExpired ? Icons.login_rounded : Icons.refresh_rounded,
+              ),
               label: Text(isExpired ? 'Sign in' : 'Retry'),
             ),
           ],

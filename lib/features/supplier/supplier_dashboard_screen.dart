@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/auth/campus_api_client.dart';
 import '../../core/config/app_theme.dart';
+import '../../core/auth/clerk_context.dart';
 import '../../core/orders/campus_order.dart';
 import '../auth/sign_in_screen.dart';
 import 'data/supplier_workspace_repository.dart';
@@ -43,7 +44,10 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
   Future<String> _token() async {
     final provider = widget.sessionToken;
     if (provider != null) return provider();
-    final auth = ClerkAuth.of(context, listen: false);
+    final auth = clerkAuthOrNull(context);
+    if (auth == null) {
+      throw StateError('Clerk authentication is unavailable in this preview.');
+    }
     return (await auth.sessionToken()).jwt;
   }
 
@@ -270,7 +274,7 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
           if (mounted) _loadOrders();
         },
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -282,38 +286,45 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
                       style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
                   ),
-                  _chip(order.status),
+                  _statusChip(order.status),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               Text(
                 'Pickup: ${order.pickupLocation} • ${order.pickupWindow}',
-                style: const TextStyle(color: KartColors.muted),
+                style: const TextStyle(color: KartColors.muted, fontSize: 13),
               ),
               const SizedBox(height: 4),
               Text(
-                'Order total: ${order.formattedTotal}',
-                style: const TextStyle(fontWeight: FontWeight.w600),
+                'Total: ${order.formattedTotal}',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                ),
               ),
               if (next != null) ...[
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 SizedBox(
                   width: double.infinity,
+                  height: 40,
                   child: FilledButton(
                     onPressed: _advancingOrderId != null
                         ? null
                         : () => _advance(order),
                     child: _advancingOrderId == order.id
                         ? const SizedBox(
-                            width: 18,
-                            height: 18,
+                            width: 16,
+                            height: 16,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
                               color: Colors.white,
                               semanticsLabel: 'Advancing order status',
                             ),
                           )
-                        : Text('Mark $next'),
+                        : Text(
+                            'Mark $next',
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
                   ),
                 ),
               ],
@@ -324,14 +335,21 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
     );
   }
 
-  Widget _chip(String status) => Semantics(
+  Widget _statusChip(String status) => Semantics(
     label: 'Order status: ${_label(status)}',
-    child: Chip(
-      label: Text(_label(status)),
-      backgroundColor: const Color(0xFFE8F3EF),
-      labelStyle: const TextStyle(
-        color: Color(0xFF17634A),
-        fontWeight: FontWeight.w700,
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: const Color(0xFF17634A).withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        _label(status),
+        style: const TextStyle(
+          color: Color(0xFF17634A),
+          fontWeight: FontWeight.w700,
+          fontSize: 12,
+        ),
       ),
     ),
   );

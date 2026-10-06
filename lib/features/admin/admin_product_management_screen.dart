@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../core/admin/campus_admin_catalog.dart';
 import '../../core/auth/campus_api_client.dart';
 import '../../core/config/app_theme.dart';
+import '../../core/catalog/catalog_category_icon.dart';
 import 'data/admin_catalog_repository.dart';
 import '../auth/sign_in_screen.dart';
 import 'widgets/admin_audited_action_dialog.dart';
@@ -404,8 +405,8 @@ class _AdminProductManagementScreenState
         ? 'resume'
         : null;
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
         color: KartColors.canvas,
         borderRadius: BorderRadius.circular(16),
@@ -419,7 +420,7 @@ class _AdminProductManagementScreenState
                 child: Text(
                   product.name,
                   style: const TextStyle(
-                    fontSize: 16,
+                    fontSize: 15,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -427,42 +428,57 @@ class _AdminProductManagementScreenState
               _statusChip(product.status),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Text(
             '${product.formattedPrice} / ${product.unit} • ${product.stockQuantity} in stock',
-            style: const TextStyle(fontWeight: FontWeight.w700),
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
           ),
           const SizedBox(height: 4),
           Text(
             '${product.categoryName} • Supplier: ${product.supplierId}',
-            style: const TextStyle(color: KartColors.muted),
+            style: const TextStyle(color: KartColors.muted, fontSize: 13),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Row(
             children: [
-              OutlinedButton.icon(
-                onPressed: _working ? null : () => _showHistory(product),
-                icon: const Icon(Icons.history_rounded),
-                label: const Text('History'),
+              SizedBox(
+                height: 36,
+                child: OutlinedButton.icon(
+                  onPressed: _working ? null : () => _showHistory(product),
+                  icon: const Icon(Icons.history_rounded, size: 16),
+                  label: const Text(
+                    'History',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
               if (action != null)
                 Expanded(
-                  child: FilledButton.tonal(
-                    onPressed: _working
-                        ? null
-                        : () => _reviewAction(product, action),
-                    child: busy
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              semanticsLabel:
-                                  'Submitting product status change',
+                  child: SizedBox(
+                    height: 36,
+                    child: FilledButton.tonal(
+                      onPressed: _working
+                          ? null
+                          : () => _reviewAction(product, action),
+                      child: busy
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                semanticsLabel:
+                                    'Submitting product status change',
+                              ),
+                            )
+                          : Text(
+                              _label(action),
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
-                          )
-                        : Text(_label(action)),
+                    ),
                   ),
                 ),
             ],
@@ -474,12 +490,19 @@ class _AdminProductManagementScreenState
 
   Widget _statusChip(String status) => Semantics(
     label: 'Product status: ${_label(status)}',
-    child: Chip(
-      label: Text(_label(status)),
-      backgroundColor: _statusColor(status).withValues(alpha: 0.12),
-      labelStyle: TextStyle(
-        color: _statusColor(status),
-        fontWeight: FontWeight.w700,
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: _statusColor(status).withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        _label(status),
+        style: TextStyle(
+          color: _statusColor(status),
+          fontWeight: FontWeight.w700,
+          fontSize: 12,
+        ),
       ),
     ),
   );
@@ -525,7 +548,9 @@ class _AdminProductManagementScreenState
                         if (mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                              content: Text('Unable to sign out. Please try again.'),
+                              content: Text(
+                                'Unable to sign out. Please try again.',
+                              ),
                             ),
                           );
                         }
@@ -698,6 +723,7 @@ class _CategorySheetState extends State<_CategorySheet> {
               const Text('No categories yet. Add the first category.'),
             ..._categories.map(
               (category) => SwitchListTile(
+                secondary: catalogCategoryIconView(category.name, size: 26),
                 title: Text(category.name),
                 subtitle: Text(
                   category.isActive ? 'Visible to staff' : 'Hidden from staff',

@@ -264,7 +264,7 @@ class _SupplierAddProductScreenState extends State<SupplierAddProductScreen> {
           ),
           const SizedBox(height: 18),
           Container(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
               color: const Color(0xFFFFF4E5),
               borderRadius: BorderRadius.circular(12),
@@ -272,12 +272,16 @@ class _SupplierAddProductScreenState extends State<SupplierAddProductScreen> {
             child: const Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.info_outline_rounded, color: Color(0xFF9A6500)),
+                Icon(
+                  Icons.info_outline_rounded,
+                  color: Color(0xFF9A6500),
+                  size: 20,
+                ),
                 SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     'New products are saved as Pending review. An administrator must approve the listing before staff can buy it.',
-                    style: TextStyle(color: Color(0xFF795000)),
+                    style: TextStyle(color: Color(0xFF795000), fontSize: 13),
                   ),
                 ),
               ],
@@ -343,7 +347,9 @@ class _SupplierAddProductScreenState extends State<SupplierAddProductScreen> {
             isExpired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
             size: 42,
             color: KartColors.muted,
-            semanticLabel: isExpired ? 'Session expired' : 'Categories unavailable',
+            semanticLabel: isExpired
+                ? 'Session expired'
+                : 'Categories unavailable',
           ),
           const SizedBox(height: 14),
           Text(

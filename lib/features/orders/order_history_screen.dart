@@ -78,28 +78,21 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
           ? CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: _buildError(),
-                ),
+                SliverFillRemaining(hasScrollBody: false, child: _buildError()),
               ],
             )
           : _orders.isEmpty
           ? CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: _buildEmpty(),
-                ),
+                SliverFillRemaining(hasScrollBody: false, child: _buildEmpty()),
               ],
             )
           : ListView.separated(
               padding: const EdgeInsets.all(16),
               physics: const AlwaysScrollableScrollPhysics(),
               itemCount: _orders.length,
-              separatorBuilder: (context, index) =>
-                  const SizedBox(height: 12),
+              separatorBuilder: (context, index) => const SizedBox(height: 12),
               itemBuilder: (_, index) => _buildOrderCard(_orders[index]),
             ),
     ),
@@ -141,7 +134,9 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
               isExpired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
               size: 42,
               color: KartColors.muted,
-              semanticLabel: isExpired ? 'Session expired' : 'Order history unavailable',
+              semanticLabel: isExpired
+                  ? 'Session expired'
+                  : 'Order history unavailable',
             ),
             const SizedBox(height: 14),
             Text(
@@ -167,7 +162,9 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
                       });
                       _loadOrders();
                     },
-              icon: Icon(isExpired ? Icons.login_rounded : Icons.refresh_rounded),
+              icon: Icon(
+                isExpired ? Icons.login_rounded : Icons.refresh_rounded,
+              ),
               label: Text(isExpired ? 'Sign in' : 'Retry'),
             ),
           ],

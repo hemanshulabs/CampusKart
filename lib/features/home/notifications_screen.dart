@@ -168,7 +168,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               isExpired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
               size: 42,
               color: KartColors.muted,
-              semanticLabel: isExpired ? 'Session expired' : 'Notifications unavailable',
+              semanticLabel: isExpired
+                  ? 'Session expired'
+                  : 'Notifications unavailable',
             ),
             const SizedBox(height: 14),
             Text(
@@ -188,7 +190,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       );
                     }
                   : _loadNotifications,
-              icon: Icon(isExpired ? Icons.login_rounded : Icons.refresh_rounded),
+              icon: Icon(
+                isExpired ? Icons.login_rounded : Icons.refresh_rounded,
+              ),
               label: Text(isExpired ? 'Sign in' : 'Retry'),
             ),
           ],

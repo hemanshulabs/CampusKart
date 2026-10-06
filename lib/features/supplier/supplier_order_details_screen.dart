@@ -216,7 +216,9 @@ class _SupplierOrderDetailsScreenState
               isExpired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
               size: 42,
               color: KartColors.muted,
-              semanticLabel: isExpired ? 'Session expired' : 'Assigned order details unavailable',
+              semanticLabel: isExpired
+                  ? 'Session expired'
+                  : 'Assigned order details unavailable',
             ),
             const SizedBox(height: 12),
             Text(
@@ -236,7 +238,9 @@ class _SupplierOrderDetailsScreenState
                       );
                     }
                   : _loadOrder,
-              icon: Icon(isExpired ? Icons.login_rounded : Icons.refresh_rounded),
+              icon: Icon(
+                isExpired ? Icons.login_rounded : Icons.refresh_rounded,
+              ),
               label: Text(isExpired ? 'Sign in' : 'Retry'),
             ),
           ],
@@ -246,10 +250,10 @@ class _SupplierOrderDetailsScreenState
   }
 
   Widget _summaryCard(CampusOrder order) => Container(
-    padding: const EdgeInsets.all(18),
+    padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
       color: KartColors.ink,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(16),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -261,7 +265,7 @@ class _SupplierOrderDetailsScreenState
                 order.orderReference,
                 style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 20,
+                  fontSize: 18,
                   fontWeight: FontWeight.w800,
                 ),
               ),
@@ -269,17 +273,17 @@ class _SupplierOrderDetailsScreenState
             _statusChip(order.status),
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         Text(
           'Placed ${_formatDate(order.createdAt)}',
-          style: const TextStyle(color: Colors.white70),
+          style: const TextStyle(color: Colors.white70, fontSize: 13),
         ),
         const SizedBox(height: 4),
         Text(
           order.formattedTotal,
           style: const TextStyle(
             color: Colors.white,
-            fontSize: 22,
+            fontSize: 20,
             fontWeight: FontWeight.w800,
           ),
         ),
@@ -289,22 +293,23 @@ class _SupplierOrderDetailsScreenState
 
   Widget _itemCard(CampusOrderItem item) => Container(
     margin: const EdgeInsets.only(bottom: 8),
-    padding: const EdgeInsets.all(12),
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
     decoration: BoxDecoration(
       color: KartColors.canvas,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(12),
     ),
     child: Row(
       children: [
         Container(
-          width: 42,
-          height: 42,
+          width: 38,
+          height: 38,
           decoration: BoxDecoration(
             color: KartColors.surface,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(8),
           ),
           child: Icon(
             Icons.inventory_2_outlined,
+            size: 20,
             color: KartColors.primary,
             semanticLabel: 'Product item: ${item.productName}',
           ),
@@ -316,19 +321,22 @@ class _SupplierOrderDetailsScreenState
             children: [
               Text(
                 item.productName,
-                style: const TextStyle(fontWeight: FontWeight.w700),
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-              const SizedBox(height: 3),
+              const SizedBox(height: 2),
               Text(
                 '${item.quantity} ${item.unit}',
-                style: const TextStyle(color: KartColors.muted),
+                style: const TextStyle(color: KartColors.muted, fontSize: 12),
               ),
             ],
           ),
         ),
         Text(
           item.formattedLineTotal,
-          style: const TextStyle(fontWeight: FontWeight.w700),
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
         ),
       ],
     ),
@@ -373,12 +381,19 @@ class _SupplierOrderDetailsScreenState
 
   Widget _statusChip(String status) => Semantics(
     label: 'Order status: ${_label(status)}',
-    child: Chip(
-      label: Text(_label(status)),
-      backgroundColor: Colors.white,
-      labelStyle: const TextStyle(
-        color: KartColors.ink,
-        fontWeight: FontWeight.w700,
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        _label(status),
+        style: const TextStyle(
+          color: KartColors.ink,
+          fontSize: 12,
+          fontWeight: FontWeight.w800,
+        ),
       ),
     ),
   );

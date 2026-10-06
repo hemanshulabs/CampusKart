@@ -545,12 +545,12 @@ class _AdminAccountManagementScreenState
   );
 
   Widget _accountCard(CampusManagedAccount account) => Padding(
-    padding: const EdgeInsets.only(bottom: 10),
+    padding: const EdgeInsets.only(bottom: 8),
     child: Material(
       color: KartColors.canvas,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(12),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(12),
         onTap: _editing ? null : () => _openEditor(account),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),
@@ -558,16 +558,17 @@ class _AdminAccountManagementScreenState
             contentPadding: const EdgeInsets.symmetric(horizontal: 16),
             leading: CircleAvatar(
               backgroundColor: KartColors.surface,
-              child: Icon(_roleIcon(account.role), color: KartColors.ink),
+              child: Icon(_roleIcon(account.role), color: KartColors.ink, size: 20),
             ),
             title: Text(
               account.label,
-              style: const TextStyle(fontWeight: FontWeight.w800),
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
             ),
             subtitle: Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
                 '${_label(account.role)} • ${account.supplierId ?? account.clerkUserId}${account.contactEmail == null ? '' : '\n${account.contactEmail}'}',
+                style: const TextStyle(fontSize: 13),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -582,15 +583,16 @@ class _AdminAccountManagementScreenState
   Widget _statusChip(String status) => Semantics(
     label: 'Account status: ${_label(status)}',
     child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: _statusColor(status).withValues(alpha: 0.13),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
         _label(status),
         style: TextStyle(
           color: _statusColor(status),
+          fontSize: 12,
           fontWeight: FontWeight.w800,
         ),
       ),

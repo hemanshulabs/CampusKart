@@ -275,7 +275,9 @@ class _AdminPaymentReconciliationScreenState
                         if (mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                              content: Text('Unable to sign out. Please try again.'),
+                              content: Text(
+                                'Unable to sign out. Please try again.',
+                              ),
                             ),
                           );
                         }
@@ -292,6 +294,7 @@ class _AdminPaymentReconciliationScreenState
       ),
     );
   }
+
   Color _color(String status) => switch (status) {
     'paid' => const Color(0xFF17634A),
     'refunded' => const Color(0xFF9A6500),
@@ -336,17 +339,20 @@ class _PaymentEditorState extends State<_PaymentEditor> {
     super.dispose();
   }
 
+  String? _error;
+
   Future<void> _save() async {
     if (_saving) return;
     final reason = _reason.text.trim();
     final reference = _reference.text.trim();
     if (reason.length < 3) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Enter an audit reason.')));
+      setState(() => _error = 'Enter an audit reason (min 3 characters).');
       return;
     }
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
     try {
       final updated = await widget.repository.update(
         await widget.sessionToken(),
@@ -362,16 +368,12 @@ class _PaymentEditorState extends State<_PaymentEditor> {
     } catch (error) {
       debugPrint('CampusKart payment update failed: $error');
       if (!mounted) return;
-      setState(() => _saving = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            error is CampusApiException
-                ? error.message
-                : 'Unable to confirm the payment update. Your edits are retained; reconnect and retry.',
-          ),
-        ),
-      );
+      setState(() {
+        _saving = false;
+        _error = error is CampusApiException
+            ? error.message
+            : 'Unable to confirm the payment update. Your edits are retained; reconnect and retry.';
+      });
     }
   }
 
@@ -416,6 +418,41 @@ class _PaymentEditorState extends State<_PaymentEditor> {
                 helperText: 'Required and recorded in audit log (min 3 chars).',
               ),
             ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: KartColors.primary.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.error_outline_rounded,
+                        color: KartColors.primary,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _error!,
+                          style: const TextStyle(
+                            color: KartColors.primary,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13,
+                          ),
+                          semanticsLabel: _error,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
           ],
         ),
       ),
@@ -428,8 +465,8 @@ class _PaymentEditorState extends State<_PaymentEditor> {
           onPressed: _saving ? null : _save,
           child: _saving
               ? const SizedBox(
-                  width: 18,
-                  height: 18,
+                  width: 16,
+                  height: 16,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
                     semanticsLabel: 'Saving payment record',

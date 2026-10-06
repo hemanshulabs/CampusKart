@@ -166,7 +166,9 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
               isExpired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
               size: 56,
               color: KartColors.muted,
-              semanticLabel: isExpired ? 'Session expired' : 'Order details unavailable',
+              semanticLabel: isExpired
+                  ? 'Session expired'
+                  : 'Order details unavailable',
             ),
             const SizedBox(height: 12),
             Text(
@@ -186,7 +188,9 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                       );
                     }
                   : _loadOrder,
-              icon: Icon(isExpired ? Icons.login_rounded : Icons.refresh_rounded),
+              icon: Icon(
+                isExpired ? Icons.login_rounded : Icons.refresh_rounded,
+              ),
               label: Text(isExpired ? 'Sign in' : 'Retry'),
             ),
           ],

@@ -226,7 +226,9 @@ class _SupplierProfileScreenState extends State<SupplierProfileScreen> {
                         if (mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                              content: Text('Unable to sign out. Please try again.'),
+                              content: Text(
+                                'Unable to sign out. Please try again.',
+                              ),
                             ),
                           );
                         }
@@ -302,10 +304,10 @@ class _SupplierProfileScreenState extends State<SupplierProfileScreen> {
   );
 
   Widget _infoCard(IconData icon, String title, String body) => Container(
-    padding: const EdgeInsets.all(16),
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
     decoration: BoxDecoration(
       color: KartColors.canvas,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(12),
     ),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,

@@ -276,7 +276,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               isExpired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
               size: 42,
               color: KartColors.muted,
-              semanticLabel: isExpired ? 'Session expired' : 'Checkout unavailable',
+              semanticLabel: isExpired
+                  ? 'Session expired'
+                  : 'Checkout unavailable',
             ),
             const SizedBox(height: 14),
             Text(
@@ -302,7 +304,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       });
                       _loadCart();
                     },
-              icon: Icon(isExpired ? Icons.login_rounded : Icons.refresh_rounded),
+              icon: Icon(
+                isExpired ? Icons.login_rounded : Icons.refresh_rounded,
+              ),
               label: Text(isExpired ? 'Sign in' : 'Retry'),
             ),
           ],

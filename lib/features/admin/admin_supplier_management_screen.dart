@@ -579,10 +579,10 @@ class _AdminSupplierManagementScreenState
     };
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
         color: KartColors.canvas,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -593,42 +593,51 @@ class _AdminSupplierManagementScreenState
                 child: Text(
                   supplier.name,
                   style: const TextStyle(
-                    fontSize: 16,
+                    fontSize: 15,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
+              const SizedBox(width: 8),
               _statusChip(supplier.status),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
           if (supplier.contactName?.isNotEmpty == true)
             Text(
               supplier.contactName!,
-              style: const TextStyle(fontWeight: FontWeight.w600),
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
             ),
           if (supplier.contactEmail?.isNotEmpty == true)
             Text(
               supplier.contactEmail!,
-              style: const TextStyle(color: KartColors.muted),
+              style: const TextStyle(color: KartColors.muted, fontSize: 13),
             ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
           Text(
             '${supplier.memberCount} supplier account${supplier.memberCount == 1 ? '' : 's'} • ID ${supplier.id}',
             style: const TextStyle(color: KartColors.muted, fontSize: 12),
           ),
           if (nextStatus != null) ...[
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             SizedBox(
               width: double.infinity,
+              height: 36,
               child: FilledButton.tonal(
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  textStyle: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 onPressed: _working
                     ? null
                     : () => _updateStatus(supplier, nextStatus),
                 child: busy
                     ? const SizedBox(
-                        width: 18,
-                        height: 18,
+                        width: 16,
+                        height: 16,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
                           semanticsLabel: 'Updating organization',
@@ -646,15 +655,16 @@ class _AdminSupplierManagementScreenState
   Widget _statusChip(String status) => Semantics(
     label: 'Supplier status: ${_label(status)}',
     child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: _statusColor(status).withValues(alpha: 0.13),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
         _label(status),
         style: TextStyle(
           color: _statusColor(status),
+          fontSize: 12,
           fontWeight: FontWeight.w800,
         ),
       ),
@@ -695,7 +705,9 @@ class _AdminSupplierManagementScreenState
                         if (mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                              content: Text('Unable to sign out. Please try again.'),
+                              content: Text(
+                                'Unable to sign out. Please try again.',
+                              ),
                             ),
                           );
                         }

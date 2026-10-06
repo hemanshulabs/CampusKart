@@ -258,6 +258,19 @@ class _AdminAuditLogScreenState extends State<AdminAuditLogScreen> {
                             setState(() => _source = filter.$1);
                             _load();
                           },
+                    selectedColor: KartColors.ink,
+                    backgroundColor: KartColors.canvas,
+                    side: BorderSide.none,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    labelStyle: TextStyle(
+                      color: _source == filter.$1
+                          ? Colors.white
+                          : KartColors.ink,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                    ),
                   ),
                 ),
               )
@@ -265,21 +278,29 @@ class _AdminAuditLogScreenState extends State<AdminAuditLogScreen> {
     ),
   );
 
-  Widget _eventCard(CampusAuditEvent event) => Card(
-    margin: const EdgeInsets.only(bottom: 10),
+  Widget _eventCard(CampusAuditEvent event) => Container(
+    margin: const EdgeInsets.only(bottom: 8),
+    decoration: BoxDecoration(
+      color: KartColors.canvas,
+      borderRadius: BorderRadius.circular(12),
+    ),
     child: ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       leading: CircleAvatar(
         backgroundColor: _sourceColor(event.source).withValues(alpha: .13),
         foregroundColor: _sourceColor(event.source),
-        child: Icon(_sourceIcon(event.source)),
+        radius: 20,
+        child: Icon(_sourceIcon(event.source), size: 20),
       ),
       title: Text(
         _actionLabel(event.action),
-        style: const TextStyle(fontWeight: FontWeight.w800),
+        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
       ),
-      subtitle: Text('${event.actor} · ${_timestamp(event.createdAt)}'),
-      trailing: const Icon(Icons.chevron_right_rounded),
+      subtitle: Text(
+        '${event.actor} · ${_timestamp(event.createdAt)}',
+        style: const TextStyle(fontSize: 12),
+      ),
+      trailing: const Icon(Icons.chevron_right_rounded, size: 20),
       onTap: () => _showDetail(event),
     ),
   );
@@ -334,7 +355,9 @@ class _AdminAuditLogScreenState extends State<AdminAuditLogScreen> {
                         if (mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                              content: Text('Unable to sign out. Please try again.'),
+                              content: Text(
+                                'Unable to sign out. Please try again.',
+                              ),
                             ),
                           );
                         }

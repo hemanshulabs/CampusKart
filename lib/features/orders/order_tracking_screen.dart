@@ -126,10 +126,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
           ? CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: _buildError(),
-                ),
+                SliverFillRemaining(hasScrollBody: false, child: _buildError()),
               ],
             )
           : ListView(
@@ -225,7 +222,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
                 ],
               ],
             ),
-          ),
+    ),
   );
 
   Widget _buildError() {
@@ -240,7 +237,9 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
               isExpired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
               size: 42,
               color: KartColors.muted,
-              semanticLabel: isExpired ? 'Session expired' : 'Order tracking unavailable',
+              semanticLabel: isExpired
+                  ? 'Session expired'
+                  : 'Order tracking unavailable',
             ),
             const SizedBox(height: 14),
             Text(
@@ -260,7 +259,9 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
                       );
                     }
                   : _refresh,
-              icon: Icon(isExpired ? Icons.login_rounded : Icons.refresh_rounded),
+              icon: Icon(
+                isExpired ? Icons.login_rounded : Icons.refresh_rounded,
+              ),
               label: Text(isExpired ? 'Sign in' : 'Retry'),
             ),
           ],

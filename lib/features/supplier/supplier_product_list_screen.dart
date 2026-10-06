@@ -311,12 +311,13 @@ class _SupplierProductListScreenState extends State<SupplierProductListScreen> {
                           product.imageUrl!,
                           fit: BoxFit.cover,
                           semanticLabel: 'Product image for ${product.name}',
-                          errorBuilder: (context, error, stackTrace) => const Center(
-                            child: Icon(
-                              Icons.broken_image_outlined,
-                              semanticLabel: 'Failed to load product image',
-                            ),
-                          ),
+                          errorBuilder: (context, error, stackTrace) =>
+                              const Center(
+                                child: Icon(
+                                  Icons.broken_image_outlined,
+                                  semanticLabel: 'Failed to load product image',
+                                ),
+                              ),
                         ),
                       ),
               ),
@@ -369,10 +370,10 @@ class _SupplierProductListScreenState extends State<SupplierProductListScreen> {
   Widget _statusChip(String status) => Semantics(
     label: 'Product status: ${_label(status)}',
     child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: _statusColor(status).withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(7),
+        borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
         _label(status),
@@ -426,7 +427,9 @@ class _SupplierProductListScreenState extends State<SupplierProductListScreen> {
               isExpired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
               size: 42,
               color: KartColors.muted,
-              semanticLabel: isExpired ? 'Session expired' : 'Supplier products unavailable',
+              semanticLabel: isExpired
+                  ? 'Session expired'
+                  : 'Supplier products unavailable',
             ),
             const SizedBox(height: 14),
             Text(
@@ -446,7 +449,9 @@ class _SupplierProductListScreenState extends State<SupplierProductListScreen> {
                       );
                     }
                   : _loadProducts,
-              icon: Icon(isExpired ? Icons.login_rounded : Icons.refresh_rounded),
+              icon: Icon(
+                isExpired ? Icons.login_rounded : Icons.refresh_rounded,
+              ),
               label: Text(isExpired ? 'Sign in' : 'Retry'),
             ),
           ],

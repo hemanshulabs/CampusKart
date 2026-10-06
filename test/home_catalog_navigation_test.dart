@@ -87,6 +87,7 @@ void main() {
 
       expect(repository.lastToken, 'staff-token');
       expect(find.text('Stationery'), findsOneWidget);
+      expect(find.byIcon(Icons.menu_book_outlined), findsOneWidget);
       expect(find.text('Deals'), findsNothing);
       expect(find.text('Free Delivery'), findsNothing);
 

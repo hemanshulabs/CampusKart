@@ -446,8 +446,8 @@ class _AdminOrderManagementScreenState
       'ready',
     ].contains(order.status);
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
         color: KartColors.canvas,
         borderRadius: BorderRadius.circular(16),
@@ -461,7 +461,7 @@ class _AdminOrderManagementScreenState
                 child: Text(
                   order.orderReference,
                   style: const TextStyle(
-                    fontSize: 16,
+                    fontSize: 15,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -469,39 +469,54 @@ class _AdminOrderManagementScreenState
               _statusChip(order.status),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Text(
             '${order.pickupLocation} • ${order.pickupWindow}',
-            style: const TextStyle(color: KartColors.muted),
+            style: const TextStyle(color: KartColors.muted, fontSize: 13),
           ),
           const SizedBox(height: 4),
           Text(
             order.formattedTotal,
-            style: const TextStyle(fontWeight: FontWeight.w700),
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Row(
             children: [
-              OutlinedButton.icon(
-                onPressed: _working ? null : () => _history(order),
-                icon: const Icon(Icons.history_rounded),
-                label: const Text('History'),
+              SizedBox(
+                height: 36,
+                child: OutlinedButton.icon(
+                  onPressed: _working ? null : () => _history(order),
+                  icon: const Icon(Icons.history_rounded, size: 16),
+                  label: const Text(
+                    'History',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
               if (canAdvance)
                 Expanded(
-                  child: FilledButton.tonal(
-                    onPressed: _working ? null : () => _advance(order),
-                    child: busy
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              semanticsLabel: 'Updating order status',
+                  child: SizedBox(
+                    height: 36,
+                    child: FilledButton.tonal(
+                      onPressed: _working ? null : () => _advance(order),
+                      child: busy
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                semanticsLabel: 'Updating order status',
+                              ),
+                            )
+                          : Text(
+                              'Move to ${_nextLabel(order.status)}',
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
-                          )
-                        : Text('Move to ${_nextLabel(order.status)}'),
+                    ),
                   ),
                 ),
             ],
@@ -513,12 +528,19 @@ class _AdminOrderManagementScreenState
 
   Widget _statusChip(String status) => Semantics(
     label: 'Order status: ${_label(status)}',
-    child: Chip(
-      label: Text(_label(status)),
-      backgroundColor: _statusColor(status).withValues(alpha: 0.12),
-      labelStyle: TextStyle(
-        color: _statusColor(status),
-        fontWeight: FontWeight.w700,
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: _statusColor(status).withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        _label(status),
+        style: TextStyle(
+          color: _statusColor(status),
+          fontWeight: FontWeight.w700,
+          fontSize: 12,
+        ),
       ),
     ),
   );
@@ -573,7 +595,9 @@ class _AdminOrderManagementScreenState
                         if (mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                              content: Text('Unable to sign out. Please try again.'),
+                              content: Text(
+                                'Unable to sign out. Please try again.',
+                              ),
                             ),
                           );
                         }
@@ -600,4 +624,3 @@ class _AdminOrderManagementScreenState
       )
       .join(' ');
 }
-

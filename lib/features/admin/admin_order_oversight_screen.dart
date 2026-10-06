@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/auth/campus_api_client.dart';
 import '../../core/config/app_theme.dart';
+import '../../core/auth/clerk_context.dart';
 import '../../core/orders/campus_order.dart';
 import 'data/admin_order_repository.dart';
 import 'domain/admin_order_workflow.dart';
@@ -51,7 +52,10 @@ class _AdminOrderOversightScreenState extends State<AdminOrderOversightScreen> {
   Future<String> _token() async {
     final provider = widget.sessionToken;
     if (provider != null) return provider();
-    final auth = ClerkAuth.of(context, listen: false);
+    final auth = clerkAuthOrNull(context);
+    if (auth == null) {
+      throw StateError('Clerk authentication is unavailable in this preview.');
+    }
     return (await auth.sessionToken()).jwt;
   }
 
@@ -320,7 +324,7 @@ class _AdminOrderOversightScreenState extends State<AdminOrderOversightScreen> {
       'ready',
     ].contains(order.status);
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
         color: KartColors.canvas,
         borderRadius: BorderRadius.circular(16),
@@ -333,50 +337,65 @@ class _AdminOrderOversightScreenState extends State<AdminOrderOversightScreen> {
               Expanded(
                 child: Text(
                   order.orderReference,
-                  style: const TextStyle(fontWeight: FontWeight.w800),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15,
+                  ),
                 ),
               ),
-              _chip(order.status),
+              _statusChip(order.status),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Text(
             '${order.pickupLocation} • ${order.formattedTotal}',
-            style: const TextStyle(fontWeight: FontWeight.w600),
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
           ),
-          const SizedBox(height: 12),
-          if (canAdvance)
+          if (canAdvance) ...[
+            const SizedBox(height: 10),
             SizedBox(
               width: double.infinity,
+              height: 40,
               child: FilledButton.tonal(
                 onPressed: _advancingOrderId != null || _signingOut
                     ? null
                     : () => _advance(order),
                 child: _advancingOrderId == order.id
                     ? const SizedBox(
-                        width: 18,
-                        height: 18,
+                        width: 16,
+                        height: 16,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
                           semanticsLabel: 'Advancing order status',
                         ),
                       )
-                    : Text('Move to ${_nextLabel(order.status)}'),
+                    : Text(
+                        'Move to ${_nextLabel(order.status)}',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
               ),
             ),
+          ],
         ],
       ),
     );
   }
 
-  Widget _chip(String status) => Semantics(
+  Widget _statusChip(String status) => Semantics(
     label: 'Order status: ${_label(status)}',
-    child: Chip(
-      label: Text(_label(status)),
-      backgroundColor: const Color(0xFFE8F3EF),
-      labelStyle: const TextStyle(
-        color: Color(0xFF17634A),
-        fontWeight: FontWeight.w700,
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: const Color(0xFF17634A).withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        _label(status),
+        style: const TextStyle(
+          color: Color(0xFF17634A),
+          fontWeight: FontWeight.w700,
+          fontSize: 12,
+        ),
       ),
     ),
   );

@@ -254,7 +254,9 @@ class _AdminCatalogReviewScreenState extends State<AdminCatalogReviewScreen> {
                         if (mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                              content: Text('Unable to sign out. Please try again.'),
+                              content: Text(
+                                'Unable to sign out. Please try again.',
+                              ),
                             ),
                           );
                         }
@@ -275,7 +277,7 @@ class _AdminCatalogReviewScreenState extends State<AdminCatalogReviewScreen> {
   Widget _productCard(CampusCatalogReviewProduct product) {
     final busy = _busyProductId == product.id;
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
         color: KartColors.canvas,
         borderRadius: BorderRadius.circular(16),
@@ -289,7 +291,7 @@ class _AdminCatalogReviewScreenState extends State<AdminCatalogReviewScreen> {
                 child: Text(
                   product.name,
                   style: const TextStyle(
-                    fontSize: 17,
+                    fontSize: 15,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -297,43 +299,61 @@ class _AdminCatalogReviewScreenState extends State<AdminCatalogReviewScreen> {
               _statusChip(product.status),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           Text(
             '${product.formattedPrice} / ${product.unit}',
-            style: const TextStyle(fontWeight: FontWeight.w700),
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
           ),
           const SizedBox(height: 4),
           Text(
             'Supplier: ${product.supplierId}  •  Stock: ${product.stockQuantity}',
-            style: const TextStyle(color: KartColors.muted),
+            style: const TextStyle(color: KartColors.muted, fontSize: 13),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
           Row(
             children: [
               Expanded(
-                child: OutlinedButton(
-                  onPressed: _reviewing
-                      ? null
-                      : () => _review(product, 'reject'),
-                  child: const Text('Reject'),
+                child: SizedBox(
+                  height: 36,
+                  child: OutlinedButton(
+                    onPressed: _reviewing
+                        ? null
+                        : () => _review(product, 'reject'),
+                    child: const Text(
+                      'Reject',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
               Expanded(
-                child: FilledButton(
-                  onPressed: _reviewing
-                      ? null
-                      : () => _review(product, 'approve'),
-                  child: busy
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            semanticsLabel: 'Submitting review decision',
+                child: SizedBox(
+                  height: 36,
+                  child: FilledButton(
+                    onPressed: _reviewing
+                        ? null
+                        : () => _review(product, 'approve'),
+                    child: busy
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              semanticsLabel: 'Submitting review decision',
+                            ),
+                          )
+                        : const Text(
+                            'Approve',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
-                        )
-                      : const Text('Approve'),
+                  ),
                 ),
               ),
             ],
@@ -345,12 +365,19 @@ class _AdminCatalogReviewScreenState extends State<AdminCatalogReviewScreen> {
 
   Widget _statusChip(String status) => Semantics(
     label: 'Review status: ${_label(status)}',
-    child: Chip(
-      label: Text(_label(status)),
-      backgroundColor: const Color(0xFFFFF3D6),
-      labelStyle: const TextStyle(
-        color: Color(0xFF8A5A00),
-        fontWeight: FontWeight.w700,
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF3D6),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        _label(status),
+        style: const TextStyle(
+          color: Color(0xFF8A5A00),
+          fontWeight: FontWeight.w700,
+          fontSize: 12,
+        ),
       ),
     ),
   );

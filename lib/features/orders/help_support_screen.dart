@@ -241,7 +241,8 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                                 : Icons.cloud_off_rounded,
                             size: 42,
                             color: KartColors.muted,
-                            semanticLabel: _error!.contains('session has expired')
+                            semanticLabel:
+                                _error!.contains('session has expired')
                                 ? 'Session expired'
                                 : 'Support unavailable',
                           ),
@@ -250,28 +251,37 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                             _error!,
                             textAlign: TextAlign.center,
                             style: const TextStyle(
-                                color: KartColors.muted, height: 1.45),
+                              color: KartColors.muted,
+                              height: 1.45,
+                            ),
                           ),
                           const SizedBox(height: 18),
                           FilledButton.tonalIcon(
                             onPressed: _error!.contains('session has expired')
                                 ? () async {
-                                    await ClerkAuth.of(context, listen: false)
-                                        .signOut();
+                                    await ClerkAuth.of(
+                                      context,
+                                      listen: false,
+                                    ).signOut();
                                     if (!context.mounted) return;
                                     Navigator.of(context).pushAndRemoveUntil(
                                       MaterialPageRoute(
-                                          builder: (_) => const SignInScreen()),
+                                        builder: (_) => const SignInScreen(),
+                                      ),
                                       (route) => false,
                                     );
                                   }
                                 : _load,
-                            icon: Icon(_error!.contains('session has expired')
-                                ? Icons.login_rounded
-                                : Icons.refresh_rounded),
-                            label: Text(_error!.contains('session has expired')
-                                ? 'Sign in'
-                                : 'Retry'),
+                            icon: Icon(
+                              _error!.contains('session has expired')
+                                  ? Icons.login_rounded
+                                  : Icons.refresh_rounded,
+                            ),
+                            label: Text(
+                              _error!.contains('session has expired')
+                                  ? 'Sign in'
+                                  : 'Retry',
+                            ),
                           ),
                         ],
                       ),

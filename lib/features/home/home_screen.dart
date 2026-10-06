@@ -3,7 +3,9 @@ import 'package:clerk_flutter/clerk_flutter.dart';
 import '../../core/auth/campus_api_client.dart';
 import '../../core/catalog/catalog_category.dart';
 import '../../core/catalog/catalog_product.dart';
+import '../../core/catalog/catalog_category_icon.dart';
 import '../../core/config/app_theme.dart';
+import '../../core/auth/clerk_context.dart';
 import '../catalog/data/staff_catalog_repository.dart';
 import '../catalog/discovery_screen.dart';
 import '../catalog/product_category_listing_screen.dart';
@@ -44,9 +46,12 @@ class _HomeScreenState extends State<HomeScreen> {
     final request = ++_requestSequence;
     try {
       final sessionToken = widget.sessionToken;
-      final auth = sessionToken == null
-          ? ClerkAuth.of(context, listen: false)
-          : null;
+      final auth = sessionToken == null ? clerkAuthOrNull(context) : null;
+      if (sessionToken == null && auth == null) {
+        throw StateError(
+          'Clerk authentication is unavailable in this preview.',
+        );
+      }
       final token = sessionToken != null
           ? await sessionToken()
           : (await auth!.sessionToken()).jwt;
@@ -447,11 +452,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       color: KartColors.canvas,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Icon(
-                      Icons.category_outlined,
-                      color: KartColors.primary,
-                      size: 24,
-                    ),
+                    child: catalogCategoryIconView(category.name),
                   ),
                   const SizedBox(height: 6),
                   Text(
