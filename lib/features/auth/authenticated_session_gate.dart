@@ -9,6 +9,7 @@ import '../admin/admin_order_oversight_screen.dart';
 import '../supplier/supplier_dashboard_screen.dart';
 import 'data/campus_account_repository.dart';
 import 'session_expired_screen.dart';
+import 'registration_screen.dart';
 
 class AuthenticatedSessionGate extends StatefulWidget {
   const AuthenticatedSessionGate({super.key});
@@ -24,6 +25,7 @@ class _AuthenticatedSessionGateState extends State<AuthenticatedSessionGate> {
   String? _error;
   bool _sessionExpired = false;
   CampusAccount? _account;
+  bool _registrationRequired = false;
 
   @override
   void initState() {
@@ -54,7 +56,12 @@ class _AuthenticatedSessionGateState extends State<AuthenticatedSessionGate> {
         return;
       }
       if (error.statusCode == 403) {
-        await auth.signOut();
+        if (mounted) {
+          setState(() {
+            _loading = false;
+            _registrationRequired = true;
+          });
+        }
         return;
       }
       if (mounted) {
@@ -90,6 +97,18 @@ class _AuthenticatedSessionGateState extends State<AuthenticatedSessionGate> {
       return SessionExpiredScreen(
         onContinue: () async {
           await ClerkAuth.of(context, listen: false).signOut();
+        },
+      );
+    }
+    if (_registrationRequired) {
+      return RegistrationScreen(
+        authenticated: true,
+        onApproved: () {
+          setState(() {
+            _registrationRequired = false;
+            _loading = true;
+          });
+          _restoreSession();
         },
       );
     }

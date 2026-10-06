@@ -5,6 +5,7 @@ class CampusManagedAccount {
     required this.status,
     required this.updatedAt,
     this.displayName,
+    this.contactEmail,
     this.supplierId,
   });
 
@@ -13,6 +14,7 @@ class CampusManagedAccount {
   final String status;
   final DateTime updatedAt;
   final String? displayName;
+  final String? contactEmail;
   final String? supplierId;
 
   factory CampusManagedAccount.fromJson(Map<String, dynamic> json) {
@@ -22,6 +24,7 @@ class CampusManagedAccount {
       status: json['status'] as String,
       updatedAt: DateTime.parse(json['updatedAt'] as String),
       displayName: json['displayName'] as String?,
+      contactEmail: json['contactEmail'] as String?,
       supplierId: json['supplierId'] as String?,
     );
   }

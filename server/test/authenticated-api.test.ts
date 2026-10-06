@@ -54,14 +54,20 @@ test('verified Clerk sessions receive only their server-owned role access', {
   const request = (path: string, token: string) =>
     app.request(path, { headers: { Authorization: `Bearer ${token}` } }, bindings);
   const createdUsers: string[] = [];
+  const testSupplierId = `auth-test:${crypto.randomUUID()}`;
+  let supplierCreated = false;
   try {
     for (const user of users) {
       const current = await sql.query('SELECT clerk_user_id FROM campus_accounts WHERE clerk_user_id = $1',
         [user.id]);
       assert.equal(current.length, 0, 'Use fresh Clerk users in the disposable test database');
+      if (user.role === 'supplier') {
+        await sql.query("INSERT INTO supplier_organizations (id, name, status) VALUES ($1, 'Auth test supplier', 'active')", [testSupplierId]);
+        supplierCreated = true;
+      }
       await sql.query(
-        "INSERT INTO campus_accounts (clerk_user_id, role, status) VALUES ($1, $2, 'active')",
-        [user.id, user.role],
+        "INSERT INTO campus_accounts (clerk_user_id, role, status, supplier_id) VALUES ($1, $2, 'active', $3)",
+        [user.id, user.role, user.role === 'supplier' ? testSupplierId : null],
       );
       createdUsers.push(user.id);
     }
@@ -87,5 +93,6 @@ test('verified Clerk sessions receive only their server-owned role access', {
   } finally {
     await sql.query('DELETE FROM campus_accounts WHERE clerk_user_id = ANY($1::text[])',
       [createdUsers]);
+    if (supplierCreated) await sql.query('DELETE FROM supplier_organizations WHERE id = $1', [testSupplierId]);
   }
 });

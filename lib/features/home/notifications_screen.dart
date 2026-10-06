@@ -4,17 +4,22 @@ import 'package:flutter/material.dart';
 import '../../core/auth/campus_api_client.dart';
 import '../../core/config/app_theme.dart';
 import '../../core/notifications/campus_notification.dart';
+import '../auth/sign_in_screen.dart';
 import 'data/notification_repository.dart';
 
 class NotificationsScreen extends StatefulWidget {
-  const NotificationsScreen({super.key});
+  const NotificationsScreen({super.key, this.repository, this.sessionToken});
+
+  final NotificationRepository? repository;
+  final Future<String> Function()? sessionToken;
 
   @override
   State<NotificationsScreen> createState() => _NotificationsScreenState();
 }
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
-  final NotificationRepository _repository = NotificationRepository();
+  late final NotificationRepository _repository;
+  final Set<String> _markingRead = {};
   List<CampusNotification> _notifications = const [];
   bool _loading = true;
   String? _error;
@@ -22,26 +27,42 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   @override
   void initState() {
     super.initState();
+    _repository = widget.repository ?? NotificationRepository();
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadNotifications());
   }
 
+  Future<String> _token() async {
+    final provider = widget.sessionToken;
+    if (provider != null) return provider();
+    final auth = ClerkAuth.of(context, listen: false);
+    return (await auth.sessionToken()).jwt;
+  }
+
   Future<void> _loadNotifications() async {
+    if (!mounted) return;
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final token = (await ClerkAuth.of(
-        context,
-        listen: false,
-      ).sessionToken()).jwt;
-      final notifications = await _repository.list(token);
+      final notifications = await _repository.list(await _token());
       if (!mounted) return;
       setState(() => _notifications = notifications);
     } on CampusApiException catch (error) {
-      if (mounted) setState(() => _error = error.message);
+      if (mounted) {
+        setState(() {
+          _error = error.statusCode == 401
+              ? 'Your session has expired. Sign in again to view your notifications.'
+              : 'Notifications are temporarily unavailable. Retry when the service is ready.';
+        });
+      }
     } catch (error) {
-      if (mounted) setState(() => _error = 'Unable to load notifications.');
+      if (mounted) {
+        setState(() {
+          _error =
+              'You appear to be offline. Reconnect to campus Wi-Fi or the approved VPN, then retry.';
+        });
+      }
       debugPrint('CampusKart notifications failed: $error');
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -49,13 +70,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   Future<void> _markRead(CampusNotification notification) async {
-    if (notification.isRead) return;
+    if (notification.isRead || !_markingRead.add(notification.id)) return;
     try {
-      final token = (await ClerkAuth.of(
-        context,
-        listen: false,
-      ).sessionToken()).jwt;
-      await _repository.markRead(token, notification.id);
+      await _repository.markRead(await _token(), notification.id);
       if (!mounted) return;
       setState(() {
         _notifications = _notifications
@@ -79,6 +96,19 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           context,
         ).showSnackBar(SnackBar(content: Text(error.message)));
       }
+    } catch (error) {
+      debugPrint('CampusKart notification read update failed: $error');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Unable to mark this update as read. Reconnect and tap it again.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      _markingRead.remove(notification.id);
     }
   }
 
@@ -89,15 +119,16 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     body: RefreshIndicator(
       onRefresh: _loadNotifications,
       child: _loading
-          ? const Center(child: CircularProgressIndicator(semanticsLabel: 'Loading notifications'))
+          ? const Center(
+              child: CircularProgressIndicator(
+                semanticsLabel: 'Loading notifications',
+              ),
+            )
           : _error != null
           ? CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: _buildError(),
-                ),
+                SliverFillRemaining(hasScrollBody: false, child: _buildError()),
               ],
             )
           : _notifications.isEmpty
@@ -109,6 +140,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   Icons.notifications_none_rounded,
                   size: 64,
                   color: KartColors.muted,
+                  semanticLabel: 'No notifications',
                 ),
                 SizedBox(height: 16),
                 Center(child: Text('No order updates yet')),
@@ -124,13 +156,46 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     ),
   );
 
-  Widget _buildError() => Center(
-    child: FilledButton.tonalIcon(
-      onPressed: _loadNotifications,
-      icon: const Icon(Icons.refresh_rounded),
-      label: Text(_error!),
-    ),
-  );
+  Widget _buildError() {
+    final isExpired = _error!.contains('session has expired');
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              isExpired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
+              size: 42,
+              color: KartColors.muted,
+              semanticLabel: isExpired ? 'Session expired' : 'Notifications unavailable',
+            ),
+            const SizedBox(height: 14),
+            Text(
+              _error!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: KartColors.muted, height: 1.45),
+            ),
+            const SizedBox(height: 18),
+            FilledButton.tonalIcon(
+              onPressed: isExpired
+                  ? () async {
+                      await ClerkAuth.of(context, listen: false).signOut();
+                      if (!mounted) return;
+                      Navigator.of(context).pushAndRemoveUntil(
+                        MaterialPageRoute(builder: (_) => const SignInScreen()),
+                        (route) => false,
+                      );
+                    }
+                  : _loadNotifications,
+              icon: Icon(isExpired ? Icons.login_rounded : Icons.refresh_rounded),
+              label: Text(isExpired ? 'Sign in' : 'Retry'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget _buildCard(CampusNotification notification) => InkWell(
     borderRadius: BorderRadius.circular(12),
@@ -184,7 +249,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               padding: const EdgeInsets.only(left: 8, top: 4),
               child: Semantics(
                 label: 'Unread notification',
-                child: const Icon(Icons.circle, size: 8, color: KartColors.primary),
+                child: const Icon(
+                  Icons.circle,
+                  size: 8,
+                  color: KartColors.primary,
+                ),
               ),
             ),
         ],

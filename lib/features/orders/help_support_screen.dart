@@ -4,20 +4,28 @@ import 'package:flutter/material.dart';
 import '../../core/auth/campus_api_client.dart';
 import '../../core/config/app_theme.dart';
 import '../../core/orders/campus_order.dart';
+import '../auth/sign_in_screen.dart';
 import 'data/order_support_repository.dart';
 import 'domain/campus_support_request.dart';
 
 class HelpSupportScreen extends StatefulWidget {
-  const HelpSupportScreen({super.key, this.initialOrder});
+  const HelpSupportScreen({
+    super.key,
+    this.initialOrder,
+    this.repository,
+    this.sessionToken,
+  });
 
   final CampusOrder? initialOrder;
+  final OrderSupportRepository? repository;
+  final Future<String> Function()? sessionToken;
 
   @override
   State<HelpSupportScreen> createState() => _HelpSupportScreenState();
 }
 
 class _HelpSupportScreenState extends State<HelpSupportScreen> {
-  final _repository = OrderSupportRepository();
+  late final OrderSupportRepository _repository;
   final _messageController = TextEditingController();
   List<CampusOrder> _orders = const [];
   List<CampusSupportRequest> _requests = const [];
@@ -37,6 +45,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
   @override
   void initState() {
     super.initState();
+    _repository = widget.repository ?? OrderSupportRepository();
     _selectedOrderId = widget.initialOrder?.id;
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
@@ -47,11 +56,15 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
     super.dispose();
   }
 
-  Future<String> _token() async =>
-      (await ClerkAuth.of(context, listen: false).sessionToken()).jwt;
+  Future<String> _token() async {
+    final provider = widget.sessionToken;
+    if (provider != null) return provider();
+    final auth = ClerkAuth.of(context, listen: false);
+    return (await auth.sessionToken()).jwt;
+  }
 
   Future<void> _load() async {
-    if (!mounted) return;
+    if (!mounted || _submitting) return;
     setState(() {
       _loading = true;
       _error = null;
@@ -70,11 +83,20 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
         }
       });
     } on CampusApiException catch (error) {
-      if (mounted) setState(() => _error = error.message);
+      if (mounted) {
+        setState(() {
+          _error = error.statusCode == 401
+              ? 'Your session has expired. Sign in again to view your support requests.'
+              : 'Support is temporarily unavailable. Retry when the service is ready.';
+        });
+      }
     } catch (error) {
       debugPrint('CampusKart support load failed: $error');
       if (mounted) {
-        setState(() => _error = 'Unable to load your orders and requests.');
+        setState(
+          () => _error =
+              'You appear to be offline. Reconnect to campus Wi-Fi or the approved VPN, then retry.',
+        );
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -82,6 +104,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
   }
 
   Future<void> _handleSubmit() async {
+    if (_submitting || _loading || _error != null) return;
     final orderId = _selectedOrderId;
     final message = _messageController.text.trim();
     if (orderId == null) {
@@ -104,6 +127,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
       setState(() {
         _requests = [request, ..._requests];
         _messageController.clear();
+        _submitting = false;
       });
       await showDialog<void>(
         context: context,
@@ -158,16 +182,21 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
         actions: [
           IconButton(
             tooltip: 'Refresh support',
-            onPressed: _loading ? null : _load,
+            onPressed: _loading || _submitting ? null : _load,
             icon: const Icon(Icons.refresh_rounded),
           ),
         ],
       ),
       body: _loading && _orders.isEmpty
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(
+              child: CircularProgressIndicator(
+                semanticsLabel: 'Loading support orders and requests',
+              ),
+            )
           : RefreshIndicator(
               onRefresh: _load,
               child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.all(20),
                 children: [
                   Container(
@@ -197,8 +226,56 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                   ),
                   if (_error != null) ...[
                     const SizedBox(height: 16),
-                    Text(_error!, style: const TextStyle(color: Colors.red)),
-                    TextButton(onPressed: _load, child: const Text('Retry')),
+                    Container(
+                      padding: const EdgeInsets.all(24),
+                      decoration: BoxDecoration(
+                        color: KartColors.canvas,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            _error!.contains('session has expired')
+                                ? Icons.lock_clock_outlined
+                                : Icons.cloud_off_rounded,
+                            size: 42,
+                            color: KartColors.muted,
+                            semanticLabel: _error!.contains('session has expired')
+                                ? 'Session expired'
+                                : 'Support unavailable',
+                          ),
+                          const SizedBox(height: 14),
+                          Text(
+                            _error!,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                                color: KartColors.muted, height: 1.45),
+                          ),
+                          const SizedBox(height: 18),
+                          FilledButton.tonalIcon(
+                            onPressed: _error!.contains('session has expired')
+                                ? () async {
+                                    await ClerkAuth.of(context, listen: false)
+                                        .signOut();
+                                    if (!context.mounted) return;
+                                    Navigator.of(context).pushAndRemoveUntil(
+                                      MaterialPageRoute(
+                                          builder: (_) => const SignInScreen()),
+                                      (route) => false,
+                                    );
+                                  }
+                                : _load,
+                            icon: Icon(_error!.contains('session has expired')
+                                ? Icons.login_rounded
+                                : Icons.refresh_rounded),
+                            label: Text(_error!.contains('session has expired')
+                                ? 'Sign in'
+                                : 'Retry'),
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
                   const SizedBox(height: 24),
                   const Text(
@@ -323,6 +400,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                     child: FilledButton(
                       onPressed:
                           _submitting ||
+                              _loading ||
                               _selectedOrderId == null ||
                               _error != null
                           ? null
@@ -334,6 +412,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                               child: CircularProgressIndicator(
                                 color: Colors.white,
                                 strokeWidth: 2,
+                                semanticsLabel: 'Submitting request',
                               ),
                             )
                           : const Text('Submit Request'),

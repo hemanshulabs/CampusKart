@@ -4,18 +4,24 @@ import 'package:clerk_flutter/clerk_flutter.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/admin/campus_audit_event.dart';
+import '../../core/auth/campus_api_client.dart';
 import '../../core/config/app_theme.dart';
 import 'data/admin_audit_repository.dart';
+import '../auth/sign_in_screen.dart';
 
 class AdminAuditLogScreen extends StatefulWidget {
-  const AdminAuditLogScreen({super.key});
+  const AdminAuditLogScreen({super.key, this.repository, this.sessionToken});
+
+  final AdminAuditRepository? repository;
+  final Future<String> Function()? sessionToken;
 
   @override
   State<AdminAuditLogScreen> createState() => _AdminAuditLogScreenState();
 }
 
 class _AdminAuditLogScreenState extends State<AdminAuditLogScreen> {
-  final _repository = AdminAuditRepository();
+  late final AdminAuditRepository _repository;
+  bool _fetching = false;
   final _search = TextEditingController();
   List<CampusAuditEvent> _events = const [];
   String _source = 'all';
@@ -25,6 +31,7 @@ class _AdminAuditLogScreenState extends State<AdminAuditLogScreen> {
   @override
   void initState() {
     super.initState();
+    _repository = widget.repository ?? AdminAuditRepository();
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
 
@@ -34,10 +41,29 @@ class _AdminAuditLogScreenState extends State<AdminAuditLogScreen> {
     super.dispose();
   }
 
-  Future<String> _token() async =>
-      (await ClerkAuth.of(context, listen: false).sessionToken()).jwt;
+  Future<String> _token() async {
+    final provider = widget.sessionToken;
+    if (provider != null) return provider();
+    final auth = ClerkAuth.of(context, listen: false);
+    return (await auth.sessionToken()).jwt;
+  }
 
   Future<void> _load() async {
+    if (!mounted || _fetching) return;
+    final source = _source;
+    final query = _search.text.trim();
+    // Match the API's UTF-16 length check, including multi-unit characters.
+    if (query.length > 80) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Search text is too long. Shorten it before searching.',
+          ),
+        ),
+      );
+      return;
+    }
+    _fetching = true;
     setState(() {
       _loading = true;
       _error = null;
@@ -45,8 +71,8 @@ class _AdminAuditLogScreenState extends State<AdminAuditLogScreen> {
     try {
       final events = await _repository.search(
         await _token(),
-        source: _source,
-        query: _search.text,
+        source: source,
+        query: query,
       );
       if (!mounted) return;
       setState(() {
@@ -57,9 +83,20 @@ class _AdminAuditLogScreenState extends State<AdminAuditLogScreen> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = 'Unable to load audit records.';
+        _error = error is CampusApiException
+            ? switch (error.statusCode) {
+                401 =>
+                  'Your session has expired. Sign in again to view audit records.',
+                403 =>
+                  'Audit log access is unavailable. Contact the CampusKart administrator.',
+                _ =>
+                  'Audit records are temporarily unavailable. Retry when the service is ready.',
+              }
+            : 'You appear to be offline. Reconnect to campus Wi-Fi or the approved VPN, then retry.';
       });
       debugPrint('CampusKart audit log failed: $error');
+    } finally {
+      _fetching = false;
     }
   }
 
@@ -120,21 +157,16 @@ class _AdminAuditLogScreenState extends State<AdminAuditLogScreen> {
     body: RefreshIndicator(
       onRefresh: _load,
       child: _loading
-          ? const Center(child: CircularProgressIndicator(semanticsLabel: 'Loading audit records'))
+          ? const Center(
+              child: CircularProgressIndicator(
+                semanticsLabel: 'Loading audit records',
+              ),
+            )
           : _error != null
           ? CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: Center(
-                    child: FilledButton.tonalIcon(
-                      onPressed: _load,
-                      icon: const Icon(Icons.refresh_rounded),
-                      label: Text(_error!),
-                    ),
-                  ),
-                ),
+                SliverFillRemaining(hasScrollBody: false, child: _errorState()),
               ],
             )
           : ListView(
@@ -158,7 +190,7 @@ class _AdminAuditLogScreenState extends State<AdminAuditLogScreen> {
                   ..._events.map(_eventCard),
               ],
             ),
-          ),
+    ),
   );
 
   Widget _intro() => Container(
@@ -189,6 +221,7 @@ class _AdminAuditLogScreenState extends State<AdminAuditLogScreen> {
 
   Widget _searchField() => TextField(
     controller: _search,
+    maxLength: 80,
     textInputAction: TextInputAction.search,
     onSubmitted: (_) => _load(),
     decoration: InputDecoration(
@@ -196,7 +229,7 @@ class _AdminAuditLogScreenState extends State<AdminAuditLogScreen> {
       prefixIcon: const Icon(Icons.search_rounded),
       suffixIcon: IconButton(
         tooltip: 'Search audit records',
-        onPressed: _load,
+        onPressed: _loading ? null : _load,
         icon: const Icon(Icons.arrow_forward_rounded),
       ),
     ),
@@ -219,10 +252,12 @@ class _AdminAuditLogScreenState extends State<AdminAuditLogScreen> {
                     label: Text(filter.$2),
                     selected: _source == filter.$1,
                     showCheckmark: false,
-                    onSelected: (_) {
-                      setState(() => _source = filter.$1);
-                      _load();
-                    },
+                    onSelected: _loading
+                        ? null
+                        : (_) {
+                            setState(() => _source = filter.$1);
+                            _load();
+                          },
                   ),
                 ),
               )
@@ -265,6 +300,58 @@ class _AdminAuditLogScreenState extends State<AdminAuditLogScreen> {
     ),
   );
 
+  Widget _errorState() {
+    final isExpired = _error?.contains('session has expired') == true;
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              isExpired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
+              size: 42,
+              color: KartColors.muted,
+            ),
+            const SizedBox(height: 12),
+            Text(_error!, textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            FilledButton.tonalIcon(
+              onPressed: isExpired
+                  ? () async {
+                      try {
+                        await ClerkAuth.of(context, listen: false).signOut();
+                        if (!mounted) return;
+                        Navigator.of(context).pushAndRemoveUntil(
+                          MaterialPageRoute(
+                            builder: (_) => const SignInScreen(),
+                          ),
+                          (route) => false,
+                        );
+                      } catch (error) {
+                        debugPrint('CampusKart session cleanup failed: $error');
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Unable to sign out. Please try again.'),
+                            ),
+                          );
+                        }
+                      }
+                    }
+                  : _load,
+              icon: Icon(
+                isExpired ? Icons.login_rounded : Icons.refresh_rounded,
+              ),
+              label: Text(isExpired ? 'Sign in' : 'Retry'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   IconData _sourceIcon(String source) => switch (source) {
     'catalog' => Icons.inventory_2_outlined,
     'order' => Icons.receipt_long_outlined,
@@ -277,10 +364,13 @@ class _AdminAuditLogScreenState extends State<AdminAuditLogScreen> {
     _ => KartColors.primary,
   };
 
-  String _actionLabel(String action) => action
-      .split('_')
-      .map((word) => '${word[0].toUpperCase()}${word.substring(1)}')
-      .join(' ');
+  String _actionLabel(String action) {
+    final words = action.split('_').where((word) => word.isNotEmpty);
+    final label = words
+        .map((word) => '${word[0].toUpperCase()}${word.substring(1)}')
+        .join(' ');
+    return label.isEmpty ? 'Audit event' : label;
+  }
 
   String _timestamp(DateTime value) =>
       '${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year} · ${value.hour.toString().padLeft(2, '0')}:${value.minute.toString().padLeft(2, '0')}';

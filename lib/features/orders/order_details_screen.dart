@@ -4,22 +4,30 @@ import 'package:flutter/material.dart';
 import '../../core/auth/campus_api_client.dart';
 import '../../core/config/app_theme.dart';
 import '../../core/orders/campus_order.dart';
+import '../auth/sign_in_screen.dart';
+import '../cart/shopping_cart_screen.dart';
 import 'data/staff_order_repository.dart';
 import 'help_support_screen.dart';
 import 'order_tracking_screen.dart';
-import '../cart/shopping_cart_screen.dart';
 
 class OrderDetailsScreen extends StatefulWidget {
-  const OrderDetailsScreen({super.key, required this.order});
+  const OrderDetailsScreen({
+    super.key,
+    required this.order,
+    this.repository,
+    this.sessionToken,
+  });
 
   final CampusOrder order;
+  final StaffOrderRepository? repository;
+  final Future<String> Function()? sessionToken;
 
   @override
   State<OrderDetailsScreen> createState() => _OrderDetailsScreenState();
 }
 
 class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
-  final StaffOrderRepository _repository = StaffOrderRepository();
+  late final StaffOrderRepository _repository;
   late CampusOrder _order = widget.order;
   bool _loading = true;
   bool _reordering = false;
@@ -28,6 +36,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
   @override
   void initState() {
     super.initState();
+    _repository = widget.repository ?? StaffOrderRepository();
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadOrder());
   }
 
@@ -37,17 +46,30 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
       _error = null;
     });
     try {
-      final token = (await ClerkAuth.of(
-        context,
-        listen: false,
-      ).sessionToken()).jwt;
+      final tokenProvider = widget.sessionToken;
+      final auth = tokenProvider == null
+          ? ClerkAuth.of(context, listen: false)
+          : null;
+      final token = tokenProvider != null
+          ? await tokenProvider()
+          : (await auth!.sessionToken()).jwt;
       final order = await _repository.get(token, _order.id);
       if (!mounted) return;
       setState(() => _order = order);
     } on CampusApiException catch (error) {
-      if (mounted) setState(() => _error = error.message);
+      if (!mounted) return;
+      setState(() {
+        _error = error.statusCode == 401
+            ? 'Your session has expired. Sign in again to view this order.'
+            : 'Order details are temporarily unavailable. Retry when the service is ready.';
+      });
     } catch (error) {
-      if (mounted) setState(() => _error = 'Unable to load this order.');
+      if (mounted) {
+        setState(() {
+          _error =
+              'You appear to be offline. Reconnect to campus Wi-Fi or the approved VPN, then retry.';
+        });
+      }
       debugPrint('CampusKart order details failed: $error');
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -132,29 +154,46 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
         : null,
   );
 
-  Widget _buildError() => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(
-            Icons.cloud_off_rounded,
-            size: 56,
-            color: KartColors.muted,
-          ),
-          const SizedBox(height: 12),
-          Text(_error!, textAlign: TextAlign.center),
-          const SizedBox(height: 16),
-          FilledButton.icon(
-            onPressed: _loadOrder,
-            icon: const Icon(Icons.refresh_rounded),
-            label: const Text('Retry'),
-          ),
-        ],
+  Widget _buildError() {
+    final isExpired = _error!.contains('session has expired');
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              isExpired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
+              size: 56,
+              color: KartColors.muted,
+              semanticLabel: isExpired ? 'Session expired' : 'Order details unavailable',
+            ),
+            const SizedBox(height: 12),
+            Text(
+              _error!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: KartColors.muted, height: 1.45),
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: isExpired
+                  ? () async {
+                      await ClerkAuth.of(context, listen: false).signOut();
+                      if (!mounted) return;
+                      Navigator.of(context).pushAndRemoveUntil(
+                        MaterialPageRoute(builder: (_) => const SignInScreen()),
+                        (route) => false,
+                      );
+                    }
+                  : _loadOrder,
+              icon: Icon(isExpired ? Icons.login_rounded : Icons.refresh_rounded),
+              label: Text(isExpired ? 'Sign in' : 'Retry'),
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _buildHeader() => Container(
     padding: const EdgeInsets.all(20),

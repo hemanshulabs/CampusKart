@@ -279,6 +279,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildAppBar() {
     return SliverAppBar(
+      automaticallyImplyLeading: false,
       backgroundColor: KartColors.surface,
       elevation: 0,
       pinned: true,

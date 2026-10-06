@@ -41,6 +41,36 @@ class _HomeCatalogRepository extends StaffCatalogRepository {
 }
 
 void main() {
+  testWidgets('staff home hides back arrow above an existing route', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        initialRoute: '/home',
+        routes: {
+          '/': (_) => const Scaffold(body: Text('Previous screen')),
+          '/home': (_) => HomeScreen(
+            catalogRepository: _HomeCatalogRepository(),
+            sessionToken: () async => 'staff-token',
+          ),
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      Navigator.of(tester.element(find.byType(HomeScreen))).canPop(),
+      isTrue,
+    );
+    expect(find.byType(BackButton), findsNothing);
+    await tester.tap(find.text('Search campus products'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BackButton), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(HomeScreen), findsOneWidget);
+    expect(find.byType(BackButton), findsNothing);
+  });
+
   testWidgets(
     'Home uses server categories and opens protected catalog routes',
     (tester) async {

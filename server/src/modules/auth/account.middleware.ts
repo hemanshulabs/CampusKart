@@ -22,6 +22,10 @@ export async function findActiveCampusAccount(
     `SELECT clerk_user_id, role, status, display_name, supplier_id
      FROM campus_accounts
      WHERE clerk_user_id = $1 AND status = 'active'
+       AND (role <> 'supplier' OR EXISTS (
+         SELECT 1 FROM supplier_organizations
+         WHERE id = campus_accounts.supplier_id AND status = 'active'
+       ))
      LIMIT 1`,
     [clerkUserId],
   );

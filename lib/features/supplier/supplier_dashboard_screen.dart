@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../core/auth/campus_api_client.dart';
 import '../../core/config/app_theme.dart';
 import '../../core/orders/campus_order.dart';
+import '../auth/sign_in_screen.dart';
 import 'data/supplier_workspace_repository.dart';
 import 'domain/supplier_workflow.dart';
 import 'supplier_order_details_screen.dart';
@@ -11,7 +12,14 @@ import 'supplier_product_list_screen.dart';
 import 'supplier_profile_screen.dart';
 
 class SupplierDashboardScreen extends StatefulWidget {
-  const SupplierDashboardScreen({super.key});
+  const SupplierDashboardScreen({
+    super.key,
+    this.repository,
+    this.sessionToken,
+  });
+
+  final SupplierWorkspaceRepository? repository;
+  final Future<String> Function()? sessionToken;
 
   @override
   State<SupplierDashboardScreen> createState() =>
@@ -19,7 +27,8 @@ class SupplierDashboardScreen extends StatefulWidget {
 }
 
 class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
-  final SupplierWorkspaceRepository _repository = SupplierWorkspaceRepository();
+  late final SupplierWorkspaceRepository _repository;
+  bool _fetching = false;
   List<CampusOrder> _orders = const [];
   bool _loading = true;
   String? _error;
@@ -27,13 +36,24 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
   @override
   void initState() {
     super.initState();
+    _repository = widget.repository ?? SupplierWorkspaceRepository();
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadOrders());
   }
 
-  Future<String> _token() async =>
-      (await ClerkAuth.of(context, listen: false).sessionToken()).jwt;
+  Future<String> _token() async {
+    final provider = widget.sessionToken;
+    if (provider != null) return provider();
+    final auth = ClerkAuth.of(context, listen: false);
+    return (await auth.sessionToken()).jwt;
+  }
 
   Future<void> _loadOrders() async {
+    if (!mounted || _fetching || _advancingOrderId != null) return;
+    _fetching = true;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       final orders = await _repository.assignedOrders(await _token());
       if (!mounted) return;
@@ -46,16 +66,30 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = 'Unable to load assigned orders.';
+        _error = error is CampusApiException
+            ? switch (error.statusCode) {
+                401 =>
+                  'Your session has expired. Sign in again to view assigned orders.',
+                403 =>
+                  'Supplier access is unavailable. Contact the CampusKart administrator.',
+                _ =>
+                  'Assigned orders are temporarily unavailable. Retry when the service is ready.',
+              }
+            : 'You appear to be offline. Reconnect to campus Wi-Fi or the approved VPN, then retry.';
       });
       debugPrint('CampusKart supplier orders failed: $error');
+    } finally {
+      _fetching = false;
     }
   }
 
   String? _advancingOrderId;
 
   Future<void> _advance(CampusOrder order) async {
-    if (nextSupplierOrderStatus(order.status) == null || _advancingOrderId != null) return;
+    if (nextSupplierOrderStatus(order.status) == null ||
+        _advancingOrderId != null) {
+      return;
+    }
     setState(() => _advancingOrderId = order.id);
     try {
       final updated = await _repository.advanceOrder(await _token(), order);
@@ -72,6 +106,17 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
           context,
         ).showSnackBar(SnackBar(content: Text(error.message)));
       }
+    } catch (error) {
+      debugPrint('CampusKart supplier status update failed: $error');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Unable to confirm the status update. Reconnect and refresh assigned orders before trying again.',
+            ),
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _advancingOrderId = null);
     }
@@ -81,6 +126,7 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: KartColors.surface,
     appBar: AppBar(
+      automaticallyImplyLeading: false,
       title: const Text('Supplier orders'),
       backgroundColor: KartColors.surface,
       actions: [
@@ -95,7 +141,8 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
           icon: const Icon(Icons.inventory_2_outlined),
         ),
         IconButton(
-          onPressed: _loadOrders,
+          tooltip: 'Refresh assigned orders',
+          onPressed: _loading || _advancingOrderId != null ? null : _loadOrders,
           icon: const Icon(Icons.refresh_rounded),
         ),
         IconButton(
@@ -111,24 +158,16 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
     body: RefreshIndicator(
       onRefresh: _loadOrders,
       child: _loading
-          ? const Center(child: CircularProgressIndicator(semanticsLabel: 'Loading assigned orders'))
+          ? const Center(
+              child: CircularProgressIndicator(
+                semanticsLabel: 'Loading assigned orders',
+              ),
+            )
           : _error != null
           ? CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: Center(
-                    child: FilledButton.tonalIcon(
-                      onPressed: () {
-                        setState(() => _loading = true);
-                        _loadOrders();
-                      },
-                      icon: const Icon(Icons.refresh_rounded),
-                      label: Text(_error!),
-                    ),
-                  ),
-                ),
+                SliverFillRemaining(hasScrollBody: false, child: _buildError()),
               ],
             )
           : _orders.isEmpty
@@ -137,7 +176,21 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
               slivers: [
                 SliverFillRemaining(
                   hasScrollBody: false,
-                  child: const Center(child: Text('No assigned orders yet.')),
+                  child: Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: const [
+                        Icon(
+                          Icons.inbox_rounded,
+                          size: 64,
+                          color: KartColors.muted,
+                          semanticLabel: 'No assigned orders',
+                        ),
+                        SizedBox(height: 16),
+                        Text('No assigned orders yet.'),
+                      ],
+                    ),
+                  ),
                 ),
               ],
             )
@@ -150,6 +203,51 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
             ),
     ),
   );
+
+  Widget _buildError() {
+    final isExpired = _error!.contains('session has expired');
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              isExpired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
+              size: 42,
+              color: KartColors.muted,
+              semanticLabel: isExpired
+                  ? 'Session expired'
+                  : 'Assigned orders unavailable',
+            ),
+            const SizedBox(height: 14),
+            Text(
+              _error!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: KartColors.muted, height: 1.45),
+            ),
+            const SizedBox(height: 18),
+            FilledButton.tonalIcon(
+              onPressed: isExpired
+                  ? () async {
+                      await ClerkAuth.of(context, listen: false).signOut();
+                      if (!mounted) return;
+                      Navigator.of(context).pushAndRemoveUntil(
+                        MaterialPageRoute(builder: (_) => const SignInScreen()),
+                        (route) => false,
+                      );
+                    }
+                  : _loadOrders,
+              icon: Icon(
+                isExpired ? Icons.login_rounded : Icons.refresh_rounded,
+              ),
+              label: Text(isExpired ? 'Sign in' : 'Retry'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget _orderCard(CampusOrder order) {
     final next = order.status == 'accepted'
@@ -202,7 +300,9 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton(
-                    onPressed: _advancingOrderId != null ? null : () => _advance(order),
+                    onPressed: _advancingOrderId != null
+                        ? null
+                        : () => _advance(order),
                     child: _advancingOrderId == order.id
                         ? const SizedBox(
                             width: 18,

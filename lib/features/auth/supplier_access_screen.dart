@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/config/app_theme.dart';
 import '../supplier/supplier_sign_in_screen.dart';
+import 'registration_screen.dart';
 
 class SupplierAccessScreen extends StatelessWidget {
   const SupplierAccessScreen({super.key});
@@ -40,7 +41,7 @@ class SupplierAccessScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 22),
                     const Text(
-                      'Supplier access is invitation-only.',
+                      'Register your supplier organization.',
                       style: TextStyle(
                         fontSize: 28,
                         height: 1.1,
@@ -50,7 +51,7 @@ class SupplierAccessScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 12),
                     const Text(
-                      'Your organization and named contact must be approved by a CampusKart administrator. If you already have an approved account, sign in below. New supplier invitations are not available in the app yet.',
+                      'Create your account and verify your email in the app. Your organization and named contact must then be approved by a CampusKart administrator before you can manage products or orders.',
                       style: TextStyle(
                         color: KartColors.muted,
                         height: 1.5,
@@ -69,6 +70,15 @@ class SupplierAccessScreen extends StatelessWidget {
                         ),
                         child: const Text('Sign in with approved account'),
                       ),
+                    ),
+                    TextButton(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              const RegistrationScreen(supplier: true),
+                        ),
+                      ),
+                      child: const Text('Register as supplier'),
                     ),
                   ],
                 ),

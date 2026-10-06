@@ -6,10 +6,13 @@ CREATE TABLE IF NOT EXISTS campus_accounts (
   role TEXT NOT NULL CHECK (role IN ('staff', 'supplier', 'administrator')),
   status TEXT NOT NULL CHECK (status IN ('pending', 'active', 'suspended', 'deactivated')),
   display_name TEXT,
+  contact_email TEXT,
   supplier_id TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE campus_accounts ADD COLUMN IF NOT EXISTS contact_email TEXT;
 
 CREATE INDEX IF NOT EXISTS campus_accounts_status_idx
   ON campus_accounts (status);

@@ -6,9 +6,8 @@ import '../../core/auth/campus_api_client.dart';
 import '../../core/config/app_theme.dart';
 import '../../core/config/runtime_config.dart';
 import 'access_information_screen.dart';
-import 'access_restricted_screen.dart';
 import 'authenticated_session_gate.dart';
-import 'data/campus_account_repository.dart';
+import 'registration_screen.dart';
 
 class SignInScreen extends StatefulWidget {
   const SignInScreen({super.key, this.workspaceLabel});
@@ -23,7 +22,6 @@ class SignInScreen extends StatefulWidget {
 class _SignInScreenState extends State<SignInScreen> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
-  final CampusAccountRepository _repository = CampusAccountRepository();
   bool _obscurePassword = true;
   bool _isLoading = false;
 
@@ -49,7 +47,10 @@ class _SignInScreenState extends State<SignInScreen> {
       return;
     }
 
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
     final auth = ClerkAuth.of(context);
     try {
       // A previous interrupted attempt can remain persisted by the beta SDK.
@@ -62,8 +63,7 @@ class _SignInScreenState extends State<SignInScreen> {
       );
       await _completeSecondFactorIfRequired(auth);
 
-      final sessionToken = await _readSessionToken(auth);
-      await _repository.current(sessionToken);
+      await _readSessionToken(auth);
       if (!mounted) return;
 
       Navigator.pushReplacement(
@@ -73,16 +73,7 @@ class _SignInScreenState extends State<SignInScreen> {
         ),
       );
     } on CampusApiException catch (error) {
-      if (error.statusCode == 403 && mounted) {
-        await auth.signOut();
-        if (!mounted) return;
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const AccessRestrictedScreen()),
-        );
-      } else {
-        _showMessage(error.message);
-      }
+      _showMessage(error.message);
     } catch (error) {
       debugPrint('CampusKart sign-in failed: $error');
       _showMessage('Unable to sign in. Check your details and try again.');
@@ -227,11 +218,11 @@ class _SignInScreenState extends State<SignInScreen> {
     );
   }
 
+  String? _error;
+
   void _showMessage(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    setState(() => _error = message);
   }
 
   @override
@@ -286,7 +277,42 @@ class _SignInScreenState extends State<SignInScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 32),
+              if (_error == null)
+                const SizedBox(height: 32)
+              else
+                Padding(
+                  padding: const EdgeInsets.only(top: 24, bottom: 16),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: KartColors.primary.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.error_outline_rounded,
+                          color: KartColors.primary,
+                          size: 20,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _error!,
+                            style: const TextStyle(
+                              color: KartColors.primary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            semanticsLabel: _error,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               TextField(
                 controller: _emailController,
                 keyboardType: TextInputType.emailAddress,
@@ -361,6 +387,19 @@ class _SignInScreenState extends State<SignInScreen> {
                 ],
               ),
               const SizedBox(height: 32),
+              if (widget.workspaceLabel != 'Administrator')
+                TextButton(
+                  onPressed: _isLoading
+                      ? null
+                      : () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => RegistrationScreen(
+                              supplier: widget.workspaceLabel == 'Supplier',
+                            ),
+                          ),
+                        ),
+                  child: const Text('New staff or supplier? Register'),
+                ),
               Center(
                 child: TextButton(
                   onPressed: () => Navigator.of(

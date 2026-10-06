@@ -4,11 +4,19 @@ import 'package:flutter/material.dart';
 import '../../core/auth/campus_api_client.dart';
 import '../../core/catalog/catalog_category.dart';
 import '../../core/config/app_theme.dart';
+import '../auth/sign_in_screen.dart';
 import 'data/supplier_workspace_repository.dart';
 import 'domain/supplier_workflow.dart';
 
 class SupplierAddProductScreen extends StatefulWidget {
-  const SupplierAddProductScreen({super.key});
+  const SupplierAddProductScreen({
+    super.key,
+    this.repository,
+    this.sessionToken,
+  });
+
+  final SupplierWorkspaceRepository? repository;
+  final Future<String> Function()? sessionToken;
 
   @override
   State<SupplierAddProductScreen> createState() =>
@@ -17,7 +25,8 @@ class SupplierAddProductScreen extends StatefulWidget {
 
 class _SupplierAddProductScreenState extends State<SupplierAddProductScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _repository = SupplierWorkspaceRepository();
+  late final SupplierWorkspaceRepository _repository;
+  bool _fetchingCategories = false;
   final _nameController = TextEditingController();
   final _priceController = TextEditingController();
   final _unitController = TextEditingController(text: 'piece');
@@ -33,6 +42,7 @@ class _SupplierAddProductScreenState extends State<SupplierAddProductScreen> {
   @override
   void initState() {
     super.initState();
+    _repository = widget.repository ?? SupplierWorkspaceRepository();
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadCategories());
   }
 
@@ -47,47 +57,68 @@ class _SupplierAddProductScreenState extends State<SupplierAddProductScreen> {
     super.dispose();
   }
 
+  Future<String> _token() async {
+    final provider = widget.sessionToken;
+    if (provider != null) return provider();
+    final auth = ClerkAuth.of(context, listen: false);
+    return (await auth.sessionToken()).jwt;
+  }
+
   Future<void> _loadCategories() async {
+    if (!mounted || _fetchingCategories || _saving) return;
+    _fetchingCategories = true;
+    setState(() {
+      _loadingCategories = true;
+      _categoryError = null;
+    });
     try {
-      final token = (await ClerkAuth.of(
-        context,
-        listen: false,
-      ).sessionToken()).jwt;
-      final categories = await _repository.categories(token);
+      final categories = await _repository.categories(await _token());
       if (!mounted) return;
       setState(() {
         _categories = categories;
-        _categoryId = categories.isEmpty ? null : categories.first.id;
+        if (!categories.any((category) => category.id == _categoryId)) {
+          _categoryId = categories.isEmpty ? null : categories.first.id;
+        }
+        _categoryError = categories.isEmpty
+            ? 'No product categories are available. Ask the CampusKart administrator to add a category, then retry.'
+            : null;
         _loadingCategories = false;
       });
     } on CampusApiException catch (error) {
       if (mounted) {
         setState(() {
           _loadingCategories = false;
-          _categoryError = error.message;
+          _categoryError = switch (error.statusCode) {
+            401 =>
+              'Your session has expired. Sign in again to load product categories.',
+            403 =>
+              'Supplier catalog access is unavailable. Contact the CampusKart administrator.',
+            _ =>
+              'Product categories are temporarily unavailable. Retry when the service is ready.',
+          };
         });
       }
     } catch (error) {
       if (mounted) {
         setState(() {
           _loadingCategories = false;
-          _categoryError = 'Unable to load product categories.';
+          _categoryError =
+              'You appear to be offline. Reconnect to campus Wi-Fi or the approved VPN, then retry.';
         });
       }
       debugPrint('CampusKart supplier categories failed: $error');
+    } finally {
+      _fetchingCategories = false;
     }
   }
 
   Future<void> _save() async {
+    if (_saving || _loadingCategories || _categoryError != null) return;
     if (!_formKey.currentState!.validate() || _categoryId == null) return;
     setState(() => _saving = true);
     try {
-      final token = (await ClerkAuth.of(
-        context,
-        listen: false,
-      ).sessionToken()).jwt;
       await _repository.createProduct(
-        token,
+        await _token(),
         SupplierProductDraft(
           name: _nameController.text.trim(),
           categoryId: _categoryId!,
@@ -108,7 +139,11 @@ class _SupplierAddProductScreenState extends State<SupplierAddProductScreen> {
     } on CampusApiException catch (error) {
       if (mounted) _showError(error.message);
     } catch (error) {
-      if (mounted) _showError('Unable to save this product.');
+      if (mounted) {
+        _showError(
+          'Unable to confirm product submission. Your form is kept. Check your catalog before submitting again.',
+        );
+      }
       debugPrint('CampusKart supplier product creation failed: $error');
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -143,7 +178,9 @@ class _SupplierAddProductScreenState extends State<SupplierAddProductScreen> {
           ),
           const SizedBox(height: 12),
           _loadingCategories
-              ? const LinearProgressIndicator(semanticsLabel: 'Loading categories')
+              ? const LinearProgressIndicator(
+                  semanticsLabel: 'Loading categories',
+                )
               : _categoryError != null
               ? _buildCategoryError()
               : DropdownButtonFormField<String>(
@@ -250,7 +287,11 @@ class _SupplierAddProductScreenState extends State<SupplierAddProductScreen> {
           SizedBox(
             height: 52,
             child: FilledButton.icon(
-              onPressed: _saving || _loadingCategories || _categoryError != null
+              onPressed:
+                  _saving ||
+                      _loadingCategories ||
+                      _categoryError != null ||
+                      _categoryId == null
                   ? null
                   : _save,
               icon: _saving
@@ -287,15 +328,48 @@ class _SupplierAddProductScreenState extends State<SupplierAddProductScreen> {
     ],
   );
 
-  Widget _buildCategoryError() => ListTile(
-    contentPadding: EdgeInsets.zero,
-    leading: const Icon(Icons.error_outline, color: KartColors.primary),
-    title: Text(_categoryError!),
-    trailing: IconButton(
-      onPressed: _loadCategories,
-      icon: const Icon(Icons.refresh_rounded),
-    ),
-  );
+  Widget _buildCategoryError() {
+    final isExpired = _categoryError!.contains('session has expired');
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: KartColors.canvas,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            isExpired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
+            size: 42,
+            color: KartColors.muted,
+            semanticLabel: isExpired ? 'Session expired' : 'Categories unavailable',
+          ),
+          const SizedBox(height: 14),
+          Text(
+            _categoryError!,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: KartColors.muted, height: 1.45),
+          ),
+          const SizedBox(height: 18),
+          FilledButton.tonalIcon(
+            onPressed: isExpired
+                ? () async {
+                    await ClerkAuth.of(context, listen: false).signOut();
+                    if (!mounted) return;
+                    Navigator.of(context).pushAndRemoveUntil(
+                      MaterialPageRoute(builder: (_) => const SignInScreen()),
+                      (route) => false,
+                    );
+                  }
+                : _loadCategories,
+            icon: Icon(isExpired ? Icons.login_rounded : Icons.refresh_rounded),
+            label: Text(isExpired ? 'Sign in' : 'Retry'),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _field(
     TextEditingController controller,

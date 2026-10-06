@@ -4,12 +4,20 @@ import 'package:flutter/material.dart';
 import '../../core/auth/campus_api_client.dart';
 import '../../core/catalog/campus_supplier_product.dart';
 import '../../core/config/app_theme.dart';
+import '../auth/sign_in_screen.dart';
 import 'data/supplier_workspace_repository.dart';
 import 'supplier_add_product_screen.dart';
 import 'supplier_edit_product_screen.dart';
 
 class SupplierProductListScreen extends StatefulWidget {
-  const SupplierProductListScreen({super.key});
+  const SupplierProductListScreen({
+    super.key,
+    this.repository,
+    this.sessionToken,
+  });
+
+  final SupplierWorkspaceRepository? repository;
+  final Future<String> Function()? sessionToken;
 
   @override
   State<SupplierProductListScreen> createState() =>
@@ -17,7 +25,8 @@ class SupplierProductListScreen extends StatefulWidget {
 }
 
 class _SupplierProductListScreenState extends State<SupplierProductListScreen> {
-  final SupplierWorkspaceRepository _repository = SupplierWorkspaceRepository();
+  late final SupplierWorkspaceRepository _repository;
+  bool _fetching = false;
   final TextEditingController _searchController = TextEditingController();
   List<CampusSupplierProduct> _products = const [];
   bool _loading = true;
@@ -27,6 +36,7 @@ class _SupplierProductListScreenState extends State<SupplierProductListScreen> {
   @override
   void initState() {
     super.initState();
+    _repository = widget.repository ?? SupplierWorkspaceRepository();
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadProducts());
   }
 
@@ -37,23 +47,45 @@ class _SupplierProductListScreenState extends State<SupplierProductListScreen> {
   }
 
   Future<void> _loadProducts() async {
+    if (!mounted || _fetching) return;
+    _fetching = true;
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final token = (await ClerkAuth.of(
-        context,
-        listen: false,
-      ).sessionToken()).jwt;
+      final provider = widget.sessionToken;
+      final auth = provider == null
+          ? ClerkAuth.of(context, listen: false)
+          : null;
+      final token = provider != null
+          ? await provider()
+          : (await auth!.sessionToken()).jwt;
       final products = await _repository.products(token);
       if (mounted) setState(() => _products = products);
     } on CampusApiException catch (error) {
-      if (mounted) setState(() => _error = error.message);
+      if (mounted) {
+        setState(
+          () => _error = switch (error.statusCode) {
+            401 =>
+              'Your session has expired. Sign in again to view your products.',
+            403 =>
+              'Supplier catalog access is unavailable. Contact the CampusKart administrator.',
+            _ =>
+              'Your products are temporarily unavailable. Retry when the service is ready.',
+          },
+        );
+      }
     } catch (error) {
-      if (mounted) setState(() => _error = 'Unable to load your product list.');
+      if (mounted) {
+        setState(
+          () => _error =
+              'You appear to be offline. Reconnect to campus Wi-Fi or the approved VPN, then retry.',
+        );
+      }
       debugPrint('CampusKart supplier products failed: $error');
     } finally {
+      _fetching = false;
       if (mounted) setState(() => _loading = false);
     }
   }
@@ -88,7 +120,7 @@ class _SupplierProductListScreenState extends State<SupplierProductListScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _loading
+        onPressed: _loading || _error != null
             ? null
             : () async {
                 final created = await Navigator.push<bool>(
@@ -105,7 +137,11 @@ class _SupplierProductListScreenState extends State<SupplierProductListScreen> {
       body: RefreshIndicator(
         onRefresh: _loadProducts,
         child: _loading
-            ? const Center(child: CircularProgressIndicator(semanticsLabel: 'Loading supplier products'))
+            ? const Center(
+                child: CircularProgressIndicator(
+                  semanticsLabel: 'Loading supplier products',
+                ),
+              )
             : _error != null
             ? CustomScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
@@ -132,7 +168,7 @@ class _SupplierProductListScreenState extends State<SupplierProductListScreen> {
                     ...products.map(_buildProductCard),
                 ],
               ),
-            ),
+      ),
     );
   }
 
@@ -267,12 +303,20 @@ class _SupplierProductListScreenState extends State<SupplierProductListScreen> {
                     ? const Icon(
                         Icons.inventory_2_outlined,
                         color: KartColors.muted,
+                        semanticLabel: 'No product image',
                       )
                     : ClipRRect(
                         borderRadius: BorderRadius.circular(12),
                         child: Image.network(
                           product.imageUrl!,
                           fit: BoxFit.cover,
+                          semanticLabel: 'Product image for ${product.name}',
+                          errorBuilder: (context, error, stackTrace) => const Center(
+                            child: Icon(
+                              Icons.broken_image_outlined,
+                              semanticLabel: 'Failed to load product image',
+                            ),
+                          ),
                         ),
                       ),
               ),
@@ -349,25 +393,67 @@ class _SupplierProductListScreenState extends State<SupplierProductListScreen> {
           Icons.inventory_2_outlined,
           size: 64,
           color: KartColors.muted,
+          semanticLabel: 'No products found',
         ),
         const SizedBox(height: 12),
-        Text(_filter == 'All' ? 'No products yet' : 'No $_filter products'),
+        Text(
+          _searchController.text.trim().isNotEmpty
+              ? 'No products match your search'
+              : _filter == 'All'
+              ? 'No products yet'
+              : 'No $_filter products',
+        ),
         const SizedBox(height: 6),
-        const Text(
-          'Try another filter or refresh the catalog.',
-          style: TextStyle(color: KartColors.muted),
+        Text(
+          _searchController.text.trim().isNotEmpty
+              ? 'Try another search or status filter.'
+              : 'Try another filter or refresh the catalog.',
+          style: const TextStyle(color: KartColors.muted),
         ),
       ],
     ),
   );
 
-  Widget _buildError() => Center(
-    child: FilledButton.tonalIcon(
-      onPressed: _loadProducts,
-      icon: const Icon(Icons.refresh_rounded),
-      label: Text(_error!),
-    ),
-  );
+  Widget _buildError() {
+    final isExpired = _error!.contains('session has expired');
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              isExpired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
+              size: 42,
+              color: KartColors.muted,
+              semanticLabel: isExpired ? 'Session expired' : 'Supplier products unavailable',
+            ),
+            const SizedBox(height: 14),
+            Text(
+              _error!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: KartColors.muted, height: 1.45),
+            ),
+            const SizedBox(height: 18),
+            FilledButton.tonalIcon(
+              onPressed: isExpired
+                  ? () async {
+                      await ClerkAuth.of(context, listen: false).signOut();
+                      if (!mounted) return;
+                      Navigator.of(context).pushAndRemoveUntil(
+                        MaterialPageRoute(builder: (_) => const SignInScreen()),
+                        (route) => false,
+                      );
+                    }
+                  : _loadProducts,
+              icon: Icon(isExpired ? Icons.login_rounded : Icons.refresh_rounded),
+              label: Text(isExpired ? 'Sign in' : 'Retry'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   String _label(String status) => switch (status) {
     'pending_review' => 'Pending review',

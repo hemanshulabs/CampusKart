@@ -1,15 +1,22 @@
 import 'package:clerk_flutter/clerk_flutter.dart';
 import 'package:flutter/material.dart';
 
-import '../../core/auth/campus_api_client.dart';
 import '../../core/config/app_theme.dart';
 import '../../core/domain/campus_order_status_event.dart';
 import '../../core/orders/campus_order.dart';
 import 'data/admin_order_repository.dart';
 import 'domain/admin_order_workflow.dart';
+import '../auth/sign_in_screen.dart';
+import 'widgets/admin_audited_action_dialog.dart';
 
 class AdminOrderManagementScreen extends StatefulWidget {
-  const AdminOrderManagementScreen({super.key});
+  const AdminOrderManagementScreen({
+    super.key,
+    this.repository,
+    this.sessionToken,
+  });
+  final AdminOrderRepository? repository;
+  final Future<String> Function()? sessionToken;
 
   @override
   State<AdminOrderManagementScreen> createState() =>
@@ -18,7 +25,9 @@ class AdminOrderManagementScreen extends StatefulWidget {
 
 class _AdminOrderManagementScreenState
     extends State<AdminOrderManagementScreen> {
-  final AdminOrderRepository _repository = AdminOrderRepository();
+  late final AdminOrderRepository _repository;
+  bool _fetching = false;
+  bool _working = false;
   final TextEditingController _supplierController = TextEditingController();
   List<CampusOrder> _orders = const [];
   String _status = 'all';
@@ -32,6 +41,7 @@ class _AdminOrderManagementScreenState
   @override
   void initState() {
     super.initState();
+    _repository = widget.repository ?? AdminOrderRepository();
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
 
@@ -41,8 +51,11 @@ class _AdminOrderManagementScreenState
     super.dispose();
   }
 
-  Future<String> _token() async =>
-      (await ClerkAuth.of(context, listen: false).sessionToken()).jwt;
+  Future<String> _token() async {
+    if (widget.sessionToken != null) return widget.sessionToken!();
+    final auth = ClerkAuth.of(context, listen: false);
+    return (await auth.sessionToken()).jwt;
+  }
 
   String _dateValue(DateTime? value) {
     if (value == null) return '';
@@ -50,6 +63,8 @@ class _AdminOrderManagementScreenState
   }
 
   Future<void> _load() async {
+    if (!mounted || _fetching || _working) return;
+    _fetching = true;
     setState(() {
       _loading = true;
       _error = null;
@@ -72,13 +87,16 @@ class _AdminOrderManagementScreenState
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = 'Unable to load order management data.';
+        _error = adminLoadFailureMessage(error, 'Order management');
       });
       debugPrint('CampusKart admin order management failed: $error');
+    } finally {
+      _fetching = false;
     }
   }
 
   Future<void> _selectDate(bool isFrom) async {
+    if (_working || _loading) return;
     final selected = await showDatePicker(
       context: context,
       initialDate: (isFrom ? _from : _to) ?? DateTime.now(),
@@ -98,82 +116,51 @@ class _AdminOrderManagementScreenState
   }
 
   Future<void> _advance(CampusOrder order) async {
+    if (_working || _loading || _error != null) return;
     final next = nextAdminOrderStatus(order.status);
     if (next == null) return;
-    final reason = TextEditingController();
-    final confirmed = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Move ${order.orderReference} to ${_label(next)}?'),
-        content: TextField(
-          controller: reason,
-          minLines: 2,
-          maxLines: 4,
-          decoration: const InputDecoration(
-            labelText: 'Override reason',
-            helperText: 'Required and recorded in order history.',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final value = reason.text.trim();
-              if (value.length < 3) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Enter a reason of at least 3 characters.'),
-                  ),
-                );
-                return;
-              }
-              Navigator.pop(context, value);
-            },
-            child: Text('Move to ${_label(next)}'),
-          ),
-        ],
-      ),
-    );
-    reason.dispose();
-    if (confirmed == null || !mounted) return;
-
-    setState(() => _busyId = order.id);
+    setState(() => _working = true);
     try {
-      final updated = await _repository.advance(
-        await _token(),
-        order,
-        reason: confirmed,
+      final updated = await showDialog<CampusOrder>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => AdminAuditedActionDialog<CampusOrder>(
+          title: 'Move ${order.orderReference} to ${_label(next)}?',
+          actionLabel: 'Move to ${_label(next)}',
+          submit: (_, reason) async =>
+              _repository.advance(await _token(), order, reason: reason),
+        ),
       );
-      if (!mounted) return;
+      if (!mounted || updated == null) return;
       setState(() {
-        _busyId = null;
-        if (_status != 'all' && _status != updated.status) {
-          _orders = _orders.where((item) => item.id != updated.id).toList();
-        } else {
-          _orders = [
-            for (final item in _orders) item.id == updated.id ? updated : item,
-          ];
-        }
+        _orders = [
+          for (final item in _orders)
+            if (item.id != updated.id ||
+                (_status == 'all' || _status == updated.status) &&
+                    (!_exceptionsOnly || updated.status == 'cancelled'))
+              item.id == updated.id ? updated : item,
+        ];
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Order moved to ${_label(next)}.')),
-      );
-    } on CampusApiException catch (error) {
-      if (!mounted) return;
-      setState(() => _busyId = null);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(error.message)));
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text('Order moved to ${_label(updated.status)}.')),
+        );
+    } finally {
+      if (mounted) setState(() => _working = false);
     }
   }
 
   Future<void> _history(CampusOrder order) async {
+    if (_working || _loading) return;
+    setState(() {
+      _working = true;
+      _busyId = order.id;
+    });
     try {
       final events = await _repository.history(await _token(), order.id);
       if (!mounted) return;
+      setState(() => _busyId = null);
       await showModalBottomSheet<void>(
         context: context,
         builder: (context) => SafeArea(
@@ -196,11 +183,20 @@ class _AdminOrderManagementScreenState
           ),
         ),
       );
-    } on CampusApiException catch (error) {
+    } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(error.message)));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(adminLoadFailureMessage(error, 'Order history')),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _working = false;
+          _busyId = null;
+        });
       }
     }
   }
@@ -220,6 +216,7 @@ class _AdminOrderManagementScreenState
   );
 
   void _clearFilters() {
+    if (_working || _loading) return;
     setState(() {
       _status = 'all';
       _exceptionsOnly = false;
@@ -239,12 +236,12 @@ class _AdminOrderManagementScreenState
       actions: [
         IconButton(
           tooltip: 'Clear filters',
-          onPressed: _loading ? null : _clearFilters,
+          onPressed: _loading || _working ? null : _clearFilters,
           icon: const Icon(Icons.filter_alt_off_outlined),
         ),
         IconButton(
           tooltip: 'Refresh orders',
-          onPressed: _loading ? null : _load,
+          onPressed: _loading || _working ? null : _load,
           icon: const Icon(Icons.refresh_rounded),
         ),
       ],
@@ -252,21 +249,16 @@ class _AdminOrderManagementScreenState
     body: RefreshIndicator(
       onRefresh: _load,
       child: _loading
-          ? const Center(child: CircularProgressIndicator(semanticsLabel: 'Loading order management data'))
+          ? const Center(
+              child: CircularProgressIndicator(
+                semanticsLabel: 'Loading order management data',
+              ),
+            )
           : _error != null
           ? CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: Center(
-                    child: FilledButton.tonalIcon(
-                      onPressed: _load,
-                      icon: const Icon(Icons.refresh_rounded),
-                      label: Text(_error!),
-                    ),
-                  ),
-                ),
+                SliverFillRemaining(hasScrollBody: false, child: _errorState()),
               ],
             )
           : ListView(
@@ -277,6 +269,7 @@ class _AdminOrderManagementScreenState
                 const SizedBox(height: 14),
                 TextField(
                   controller: _supplierController,
+                  enabled: !_working,
                   onSubmitted: (_) => _load(),
                   decoration: InputDecoration(
                     labelText: 'Supplier ID',
@@ -287,7 +280,7 @@ class _AdminOrderManagementScreenState
                     ),
                     suffixIcon: IconButton(
                       tooltip: 'Apply supplier filter',
-                      onPressed: _load,
+                      onPressed: _working ? null : _load,
                       icon: const Icon(Icons.arrow_forward_rounded),
                     ),
                     fillColor: KartColors.canvas,
@@ -323,10 +316,12 @@ class _AdminOrderManagementScreenState
                     'Show orders cancelled and needing follow-up.',
                   ),
                   value: _exceptionsOnly,
-                  onChanged: (value) {
-                    setState(() => _exceptionsOnly = value);
-                    _load();
-                  },
+                  onChanged: _working
+                      ? null
+                      : (value) {
+                          setState(() => _exceptionsOnly = value);
+                          _load();
+                        },
                 ),
                 Row(
                   children: [
@@ -360,7 +355,7 @@ class _AdminOrderManagementScreenState
                   ..._orders.map(_orderCard),
               ],
             ),
-          ),
+    ),
   );
 
   Widget _intro() => Container(
@@ -409,10 +404,12 @@ class _AdminOrderManagementScreenState
                     label: Text(_label(status)),
                     selected: _status == status,
                     showCheckmark: false,
-                    onSelected: (_) {
-                      setState(() => _status = status);
-                      _load();
-                    },
+                    onSelected: _working
+                        ? null
+                        : (_) {
+                            setState(() => _status = status);
+                            _load();
+                          },
                     selectedColor: KartColors.ink,
                     backgroundColor: KartColors.canvas,
                     side: BorderSide.none,
@@ -433,7 +430,7 @@ class _AdminOrderManagementScreenState
 
   Widget _dateButton(String label, DateTime? date, VoidCallback onPressed) =>
       OutlinedButton.icon(
-        onPressed: onPressed,
+        onPressed: _working ? null : onPressed,
         icon: const Icon(Icons.calendar_today_outlined, size: 18),
         label: Text(
           date == null ? label : '${date.day}/${date.month}/${date.year}',
@@ -486,7 +483,7 @@ class _AdminOrderManagementScreenState
           Row(
             children: [
               OutlinedButton.icon(
-                onPressed: busy ? null : () => _history(order),
+                onPressed: _working ? null : () => _history(order),
                 icon: const Icon(Icons.history_rounded),
                 label: const Text('History'),
               ),
@@ -494,7 +491,7 @@ class _AdminOrderManagementScreenState
               if (canAdvance)
                 Expanded(
                   child: FilledButton.tonal(
-                    onPressed: busy ? null : () => _advance(order),
+                    onPressed: _working ? null : () => _advance(order),
                     child: busy
                         ? const SizedBox(
                             width: 18,
@@ -542,6 +539,58 @@ class _AdminOrderManagementScreenState
     _ => status,
   };
 
+  Widget _errorState() {
+    final isExpired = _error?.contains('session has expired') == true;
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              isExpired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
+              size: 42,
+              color: KartColors.muted,
+            ),
+            const SizedBox(height: 12),
+            Text(_error!, textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            FilledButton.tonalIcon(
+              onPressed: isExpired
+                  ? () async {
+                      try {
+                        await ClerkAuth.of(context, listen: false).signOut();
+                        if (!mounted) return;
+                        Navigator.of(context).pushAndRemoveUntil(
+                          MaterialPageRoute(
+                            builder: (_) => const SignInScreen(),
+                          ),
+                          (route) => false,
+                        );
+                      } catch (error) {
+                        debugPrint('CampusKart session cleanup failed: $error');
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Unable to sign out. Please try again.'),
+                            ),
+                          );
+                        }
+                      }
+                    }
+                  : _load,
+              icon: Icon(
+                isExpired ? Icons.login_rounded : Icons.refresh_rounded,
+              ),
+              label: Text(isExpired ? 'Sign in' : 'Retry'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   String _label(String value) => value
       .split('_')
       .map(
@@ -551,3 +600,4 @@ class _AdminOrderManagementScreenState
       )
       .join(' ');
 }
+

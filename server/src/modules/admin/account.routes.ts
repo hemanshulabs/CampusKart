@@ -17,6 +17,7 @@ type AccountRow = {
   role: 'staff' | 'supplier' | 'administrator';
   status: 'pending' | 'active' | 'suspended' | 'deactivated';
   display_name: string | null;
+  contact_email: string | null;
   supplier_id: string | null;
   updated_at: string;
 };
@@ -27,6 +28,7 @@ function accountResponse(account: AccountRow) {
     role: account.role,
     status: account.status,
     displayName: account.display_name,
+    contactEmail: account.contact_email,
     supplierId: account.supplier_id,
     updatedAt: account.updated_at,
   };
@@ -37,7 +39,7 @@ accountAdminRoutes.get('/', async (context) => {
   if (!databaseUrl) return context.json({ error: 'Database is not configured' }, 503);
   const status = context.req.query('status')?.trim();
   const result = await queryDatabase<AccountRow>(databaseUrl,
-    `SELECT clerk_user_id, role, status, display_name, supplier_id, updated_at
+    `SELECT clerk_user_id, role, status, display_name, contact_email, supplier_id, updated_at
      FROM campus_accounts
      WHERE ($1 = '' OR status = $1)
      ORDER BY display_name NULLS LAST, clerk_user_id`,
@@ -71,7 +73,7 @@ accountAdminRoutes.patch('/:clerkUserId', async (context) => {
   }
 
   const current = await queryDatabase<AccountRow>(databaseUrl,
-    `SELECT clerk_user_id, role, status, display_name, supplier_id, updated_at
+    `SELECT clerk_user_id, role, status, display_name, contact_email, supplier_id, updated_at
      FROM campus_accounts WHERE clerk_user_id = $1`,
     [targetUserId],
   );
@@ -89,11 +91,20 @@ accountAdminRoutes.patch('/:clerkUserId', async (context) => {
     return context.json({ error: 'Only supplier accounts may have supplierId' }, 400);
   }
 
+  if (nextRole === 'supplier') {
+    const organization = await queryDatabase<{ status: string }>(databaseUrl,
+      'SELECT status FROM supplier_organizations WHERE id = $1', [nextSupplierId]);
+    if (!organization.rows[0]) return context.json({ error: 'Supplier organization not found' }, 400);
+    if (nextStatus === 'active' && organization.rows[0].status !== 'active') {
+      return context.json({ error: 'Approve the supplier organization before activating its account' }, 409);
+    }
+  }
+
   const result = await queryDatabase<AccountRow>(databaseUrl,
     `UPDATE campus_accounts
      SET role = $2, status = $3, supplier_id = $4, updated_at = NOW()
      WHERE clerk_user_id = $1
-     RETURNING clerk_user_id, role, status, display_name, supplier_id, updated_at`,
+     RETURNING clerk_user_id, role, status, display_name, contact_email, supplier_id, updated_at`,
     [targetUserId, nextRole, nextStatus, nextSupplierId],
   );
   const updated = result.rows[0]!;

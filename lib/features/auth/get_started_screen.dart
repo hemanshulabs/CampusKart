@@ -4,6 +4,7 @@ import '../../core/config/app_theme.dart';
 import 'admin_sign_in_screen.dart';
 import 'sign_in_screen.dart';
 import 'supplier_access_screen.dart';
+import 'registration_screen.dart';
 
 class GetStartedScreen extends StatelessWidget {
   const GetStartedScreen({super.key});
@@ -25,7 +26,10 @@ class GetStartedScreen extends StatelessWidget {
             SliverFillRemaining(
               hasScrollBody: false,
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 24,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -126,11 +130,35 @@ class GetStartedScreen extends StatelessWidget {
                 style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 6),
-              const Text(
-                'This choice does not grant access. Your approved server role decides your workspace.',
-                style: TextStyle(color: KartColors.muted),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: KartColors.canvas,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(
+                      Icons.info_outline_rounded,
+                      size: 20,
+                      color: KartColors.muted,
+                    ),
+                    SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'This choice does not grant access. Your approved server role decides your workspace.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.4,
+                          fontWeight: FontWeight.w500,
+                          color: KartColors.muted,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 24),
               FilledButton.icon(
                 onPressed: () {
                   Navigator.pop(sheetContext);
@@ -156,6 +184,13 @@ class GetStartedScreen extends StatelessWidget {
                 },
                 icon: const Icon(Icons.admin_panel_settings_outlined),
                 label: const Text('Continue as administrator'),
+              ),
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(sheetContext);
+                  _navigateTo(context, const RegistrationScreen());
+                },
+                child: const Text('Register as staff or supplier'),
               ),
             ],
           ),

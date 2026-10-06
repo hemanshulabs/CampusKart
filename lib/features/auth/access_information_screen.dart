@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 
 import '../../core/config/app_theme.dart';
 
@@ -53,7 +53,7 @@ class AccessInformationScreen extends StatelessWidget {
               icon: Icons.verified_user_outlined,
               title: 'Your account must be approved',
               body:
-                  'Staff access is invitation-only. If you need an account, contact your college administrator through the approved college channel.',
+                  'Register in the app and verify your email. A CampusKart administrator must verify your staff eligibility and approve your request before shopping access is granted.',
             ),
             const SizedBox(height: 12),
             const _AccessStep(
@@ -65,27 +65,27 @@ class AccessInformationScreen extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Container(
-              padding: const EdgeInsets.all(15),
+              padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFFFF5E3),
-                borderRadius: BorderRadius.circular(18),
+                color: KartColors.canvas,
+                borderRadius: BorderRadius.circular(12),
               ),
               child: const Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Icon(
                     Icons.info_outline_rounded,
-                    color: Color(0xFF8A641D),
-                    size: 18,
+                    size: 20,
+                    color: KartColors.muted,
                   ),
-                  SizedBox(width: 10),
+                  SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       'Access checks are completed by the secure CampusKart server. This screen does not grant access.',
                       style: TextStyle(
                         fontSize: 12,
-                        height: 1.45,
-                        color: Color(0xFF765A28),
+                        height: 1.4,
+                        fontWeight: FontWeight.w500,
+                        color: KartColors.muted,
                       ),
                     ),
                   ),

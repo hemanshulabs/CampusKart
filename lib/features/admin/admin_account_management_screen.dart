@@ -5,9 +5,17 @@ import '../../core/admin/campus_managed_account.dart';
 import '../../core/auth/campus_api_client.dart';
 import '../../core/config/app_theme.dart';
 import 'data/admin_account_repository.dart';
+import '../auth/sign_in_screen.dart';
 
 class AdminAccountManagementScreen extends StatefulWidget {
-  const AdminAccountManagementScreen({super.key});
+  const AdminAccountManagementScreen({
+    super.key,
+    this.repository,
+    this.sessionToken,
+  });
+
+  final AdminAccountRepository? repository;
+  final Future<String> Function()? sessionToken;
 
   @override
   State<AdminAccountManagementScreen> createState() =>
@@ -16,7 +24,9 @@ class AdminAccountManagementScreen extends StatefulWidget {
 
 class _AdminAccountManagementScreenState
     extends State<AdminAccountManagementScreen> {
-  final AdminAccountRepository _repository = AdminAccountRepository();
+  late final AdminAccountRepository _repository;
+  bool _fetching = false;
+  bool _editing = false;
   final TextEditingController _searchController = TextEditingController();
   List<CampusManagedAccount> _accounts = const [];
   String _statusFilter = 'all';
@@ -28,6 +38,7 @@ class _AdminAccountManagementScreenState
   @override
   void initState() {
     super.initState();
+    _repository = widget.repository ?? AdminAccountRepository();
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadAccounts());
   }
 
@@ -37,10 +48,16 @@ class _AdminAccountManagementScreenState
     super.dispose();
   }
 
-  Future<String> _token() async =>
-      (await ClerkAuth.of(context, listen: false).sessionToken()).jwt;
+  Future<String> _token() async {
+    final provider = widget.sessionToken;
+    if (provider != null) return provider();
+    final auth = ClerkAuth.of(context, listen: false);
+    return (await auth.sessionToken()).jwt;
+  }
 
   Future<void> _loadAccounts() async {
+    if (!mounted || _fetching || _editing) return;
+    _fetching = true;
     setState(() {
       _loading = true;
       _error = null;
@@ -61,9 +78,20 @@ class _AdminAccountManagementScreenState
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = 'Unable to load account management data.';
+        _error = error is CampusApiException
+            ? switch (error.statusCode) {
+                401 =>
+                  'Your session has expired. Sign in again to manage accounts.',
+                403 =>
+                  'Account management access is unavailable. Contact the CampusKart administrator.',
+                _ =>
+                  'Account management is temporarily unavailable. Retry when the service is ready.',
+              }
+            : 'You appear to be offline. Reconnect to campus Wi-Fi or the approved VPN, then retry.';
       });
       debugPrint('CampusKart admin account management failed: $error');
+    } finally {
+      _fetching = false;
     }
   }
 
@@ -73,6 +101,7 @@ class _AdminAccountManagementScreenState
     return _accounts
         .where((account) {
           return account.label.toLowerCase().contains(query) ||
+              (account.contactEmail?.toLowerCase().contains(query) ?? false) ||
               account.clerkUserId.toLowerCase().contains(query) ||
               (account.supplierId?.toLowerCase().contains(query) ?? false);
         })
@@ -80,6 +109,7 @@ class _AdminAccountManagementScreenState
   }
 
   Future<void> _openEditor(CampusManagedAccount account) async {
+    if (_editing || _loading || _error != null) return;
     if (account.clerkUserId == _currentClerkUserId) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -93,186 +123,273 @@ class _AdminAccountManagementScreenState
 
     var role = account.role;
     var status = account.status;
-    final supplierController = TextEditingController(text: account.supplierId);
-    final reasonController = TextEditingController();
     var saving = false;
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (context, setSheetState) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            20,
-            20,
-            MediaQuery.viewInsetsOf(context).bottom + 24,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Update ${account.label}',
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                  ),
+    String? sheetError;
+    setState(() => _editing = true);
+    try {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        isDismissible: false,
+        enableDrag: false,
+        builder: (sheetContext) => _AccountEditorContent(
+          supplierId: account.supplierId,
+          builder: (sheetContext, supplierController, reasonController) => StatefulBuilder(
+            builder: (context, setSheetState) => PopScope(
+              canPop: !saving,
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  20,
+                  20,
+                  MediaQuery.viewInsetsOf(context).bottom + 24,
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  'Every update requires a recorded reason and is audited.',
-                  style: const TextStyle(color: KartColors.muted),
-                ),
-                const SizedBox(height: 18),
-                DropdownButtonFormField<String>(
-                  initialValue: role,
-                  decoration: const InputDecoration(labelText: 'Role'),
-                  items: const [
-                    DropdownMenuItem(value: 'staff', child: Text('Staff')),
-                    DropdownMenuItem(
-                      value: 'supplier',
-                      child: Text('Supplier'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'administrator',
-                      child: Text('Administrator'),
-                    ),
-                  ],
-                  onChanged: saving
-                      ? null
-                      : (value) => setSheetState(() => role = value!),
-                ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue: status,
-                  decoration: const InputDecoration(labelText: 'Access status'),
-                  items: const [
-                    DropdownMenuItem(value: 'pending', child: Text('Pending')),
-                    DropdownMenuItem(value: 'active', child: Text('Active')),
-                    DropdownMenuItem(
-                      value: 'suspended',
-                      child: Text('Suspended'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'deactivated',
-                      child: Text('Deactivated'),
-                    ),
-                  ],
-                  onChanged: saving
-                      ? null
-                      : (value) => setSheetState(() => status = value!),
-                ),
-                if (role == 'supplier') ...[
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: supplierController,
-                    enabled: !saving,
-                    decoration: const InputDecoration(
-                      labelText: 'Supplier ID',
-                      helperText: 'Required for supplier accounts.',
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 12),
-                TextField(
-                  controller: reasonController,
-                  enabled: !saving,
-                  minLines: 2,
-                  maxLines: 4,
-                  decoration: const InputDecoration(
-                    labelText: 'Reason',
-                    helperText:
-                        'At least 3 characters; stored in the audit record.',
-                  ),
-                ),
-                const SizedBox(height: 18),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    onPressed: saving
-                        ? null
-                        : () async {
-                            final reason = reasonController.text.trim();
-                            final supplierId = supplierController.text.trim();
-                            if (reason.length < 3) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Enter a reason of at least 3 characters.',
-                                  ),
-                                ),
-                              );
-                              return;
-                            }
-                            if (role == 'supplier' && supplierId.isEmpty) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Supplier ID is required for supplier accounts.',
-                                  ),
-                                ),
-                              );
-                              return;
-                            }
-                            setSheetState(() => saving = true);
-                            try {
-                              final updated = await _repository.update(
-                                await _token(),
-                                account.clerkUserId,
-                                role: role,
-                                status: status,
-                                supplierId: role == 'supplier'
-                                    ? supplierId
-                                    : null,
-                                reason: reason,
-                              );
-                              if (!mounted) return;
-                              setState(() {
-                                _accounts = [
-                                  for (final item in _accounts)
-                                    item.clerkUserId == updated.clerkUserId
-                                        ? updated
-                                        : item,
-                                ];
-                              });
-                              if (sheetContext.mounted) {
-                                Navigator.pop(sheetContext);
-                              }
-                              ScaffoldMessenger.of(this.context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Account access updated.'),
-                                ),
-                              );
-                            } on CampusApiException catch (error) {
-                              if (sheetContext.mounted) {
-                                setSheetState(() => saving = false);
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text(error.message)),
-                                );
-                              }
-                            }
-                          },
-                    child: saving
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              semanticsLabel: 'Saving audited change',
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Update ${account.label}',
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Every update requires a recorded reason and is audited.',
+                        style: const TextStyle(color: KartColors.muted),
+                      ),
+                      const SizedBox(height: 18),
+                      DropdownButtonFormField<String>(
+                        initialValue: role,
+                        decoration: const InputDecoration(labelText: 'Role'),
+                        items: const [
+                          DropdownMenuItem(
+                            value: 'staff',
+                            child: Text('Staff'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'supplier',
+                            child: Text('Supplier'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'administrator',
+                            child: Text('Administrator'),
+                          ),
+                        ],
+                        onChanged: saving
+                            ? null
+                            : (value) => setSheetState(() => role = value!),
+                      ),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<String>(
+                        initialValue: status,
+                        decoration: const InputDecoration(
+                          labelText: 'Access status',
+                        ),
+                        items: const [
+                          DropdownMenuItem(
+                            value: 'pending',
+                            child: Text('Pending'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'active',
+                            child: Text('Active'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'suspended',
+                            child: Text('Suspended'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'deactivated',
+                            child: Text('Deactivated'),
+                          ),
+                        ],
+                        onChanged: saving
+                            ? null
+                            : (value) => setSheetState(() => status = value!),
+                      ),
+                      if (role == 'supplier') ...[
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: supplierController,
+                          enabled: !saving,
+                          decoration: const InputDecoration(
+                            labelText: 'Supplier ID',
+                            helperText: 'Required for supplier accounts.',
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: reasonController,
+                        enabled: !saving,
+                        minLines: 2,
+                        maxLines: 4,
+                        decoration: const InputDecoration(
+                          labelText: 'Reason',
+                          helperText:
+                              'At least 3 characters; stored in the audit record.',
+                        ),
+                      ),
+                      if (sheetError != null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 18),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
                             ),
-                          )
-                        : const Text('Save audited change'),
+                            decoration: BoxDecoration(
+                              color: KartColors.primary.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.error_outline_rounded,
+                                  color: KartColors.primary,
+                                  size: 20,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    sheetError!,
+                                    style: const TextStyle(
+                                      color: KartColors.primary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                    semanticsLabel: sheetError,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
+                      else
+                        const SizedBox(height: 18),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton(
+                          onPressed: saving
+                              ? null
+                              : () async {
+                                  final reason = reasonController.text.trim();
+                                  final supplierId = supplierController.text
+                                      .trim();
+                                  if (reason.length < 3) {
+                                    setSheetState(
+                                      () => sheetError =
+                                          'Enter a reason of at least 3 characters.',
+                                    );
+                                    return;
+                                  }
+                                  if (role == 'supplier' &&
+                                      supplierId.isEmpty) {
+                                    setSheetState(
+                                      () => sheetError =
+                                          'Supplier ID is required for supplier accounts.',
+                                    );
+                                    return;
+                                  }
+                                  setSheetState(() {
+                                    saving = true;
+                                    sheetError = null;
+                                  });
+                                  try {
+                                    final updated = await _repository.update(
+                                      await _token(),
+                                      account.clerkUserId,
+                                      role: role,
+                                      status: status,
+                                      supplierId: role == 'supplier'
+                                          ? supplierId
+                                          : null,
+                                      reason: reason,
+                                    );
+                                    if (!mounted) return;
+                                    setState(() {
+                                      _accounts = [
+                                        for (final item in _accounts)
+                                          if (item.clerkUserId !=
+                                                  updated.clerkUserId ||
+                                              _statusFilter == 'all' ||
+                                              updated.status == _statusFilter)
+                                            item.clerkUserId ==
+                                                    updated.clerkUserId
+                                                ? updated
+                                                : item,
+                                      ];
+                                    });
+                                    if (sheetContext.mounted) {
+                                      setSheetState(() => saving = false);
+                                      // Allow the route's PopScope to rebuild before closing.
+                                      await WidgetsBinding.instance.endOfFrame;
+                                      if (!sheetContext.mounted) return;
+                                      Navigator.pop(sheetContext);
+                                    }
+                                    if (!mounted) return;
+                                    ScaffoldMessenger.of(this.context)
+                                      ..hideCurrentSnackBar()
+                                      ..showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                            'Account access updated.',
+                                          ),
+                                        ),
+                                      );
+                                  } on CampusApiException catch (error) {
+                                    if (sheetContext.mounted) {
+                                      setSheetState(() {
+                                        saving = false;
+                                        sheetError = error.message;
+                                      });
+                                    }
+                                  } catch (error) {
+                                    debugPrint(
+                                      'CampusKart account update failed: $error',
+                                    );
+                                    if (sheetContext.mounted) {
+                                      setSheetState(() {
+                                        saving = false;
+                                        sheetError =
+                                            'Unable to confirm the account update. Your edits are retained; reconnect and retry.';
+                                      });
+                                    }
+                                  }
+                                },
+                          child: saving
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    semanticsLabel: 'Saving audited change',
+                                  ),
+                                )
+                              : const Text('Save audited change'),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      TextButton(
+                        onPressed: saving
+                            ? null
+                            : () => Navigator.pop(sheetContext),
+                        child: const Text('Cancel'),
+                      ),
+                    ],
                   ),
                 ),
-              ],
+              ),
             ),
           ),
         ),
-      ),
-    );
-    supplierController.dispose();
-    reasonController.dispose();
+      );
+    } finally {
+      if (mounted) setState(() => _editing = false);
+    }
   }
 
   @override
@@ -284,7 +401,7 @@ class _AdminAccountManagementScreenState
       actions: [
         IconButton(
           tooltip: 'Refresh accounts',
-          onPressed: _loading ? null : _loadAccounts,
+          onPressed: _loading || _editing ? null : _loadAccounts,
           icon: const Icon(Icons.refresh_rounded),
         ),
       ],
@@ -292,15 +409,16 @@ class _AdminAccountManagementScreenState
     body: RefreshIndicator(
       onRefresh: _loadAccounts,
       child: _loading
-          ? const Center(child: CircularProgressIndicator(semanticsLabel: 'Loading account management data'))
+          ? const Center(
+              child: CircularProgressIndicator(
+                semanticsLabel: 'Loading account management data',
+              ),
+            )
           : _error != null
           ? CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: _errorState(),
-                ),
+                SliverFillRemaining(hasScrollBody: false, child: _errorState()),
               ],
             )
           : ListView(
@@ -360,7 +478,7 @@ class _AdminAccountManagementScreenState
                   ..._visibleAccounts.map(_accountCard),
               ],
             ),
-          ),
+    ),
   );
 
   Widget _introCard() => Container(
@@ -400,10 +518,12 @@ class _AdminAccountManagementScreenState
                 label: Text(_label(filter)),
                 selected: filter == _statusFilter,
                 showCheckmark: false,
-                onSelected: (_) {
-                  setState(() => _statusFilter = filter);
-                  _loadAccounts();
-                },
+                onSelected: _loading || _editing
+                    ? null
+                    : (_) {
+                        setState(() => _statusFilter = filter);
+                        _loadAccounts();
+                      },
                 selectedColor: KartColors.ink,
                 backgroundColor: KartColors.canvas,
                 side: BorderSide.none,
@@ -431,7 +551,7 @@ class _AdminAccountManagementScreenState
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
-        onTap: () => _openEditor(account),
+        onTap: _editing ? null : () => _openEditor(account),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),
           child: ListTile(
@@ -447,8 +567,8 @@ class _AdminAccountManagementScreenState
             subtitle: Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
-                '${_label(account.role)} • ${account.supplierId ?? account.clerkUserId}',
-                maxLines: 1,
+                '${_label(account.role)} • ${account.supplierId ?? account.clerkUserId}${account.contactEmail == null ? '' : '\n${account.contactEmail}'}',
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
@@ -477,13 +597,59 @@ class _AdminAccountManagementScreenState
     ),
   );
 
-  Widget _errorState() => Center(
-    child: FilledButton.tonalIcon(
-      onPressed: _loadAccounts,
-      icon: const Icon(Icons.refresh_rounded),
-      label: Text(_error!),
-    ),
-  );
+  Widget _errorState() {
+    final isExpired = _error?.contains('session has expired') == true;
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              isExpired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
+              size: 42,
+              color: KartColors.muted,
+            ),
+            const SizedBox(height: 12),
+            Text(_error!, textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            FilledButton.tonalIcon(
+              onPressed: isExpired
+                  ? () async {
+                      try {
+                        await ClerkAuth.of(context, listen: false).signOut();
+                        if (!mounted) return;
+                        Navigator.of(context).pushAndRemoveUntil(
+                          MaterialPageRoute(
+                            builder: (_) => const SignInScreen(),
+                          ),
+                          (route) => false,
+                        );
+                      } catch (error) {
+                        debugPrint('CampusKart session cleanup failed: $error');
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Unable to sign out. Please try again.',
+                              ),
+                            ),
+                          );
+                        }
+                      }
+                    }
+                  : _loadAccounts,
+              icon: Icon(
+                isExpired ? Icons.login_rounded : Icons.refresh_rounded,
+              ),
+              label: Text(isExpired ? 'Sign in' : 'Retry'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   IconData _roleIcon(String role) => switch (role) {
     'supplier' => Icons.storefront_rounded,
@@ -501,4 +667,45 @@ class _AdminAccountManagementScreenState
 
   String _label(String value) =>
       value.isEmpty ? value : '${value[0].toUpperCase()}${value.substring(1)}';
+}
+
+/// Controllers live until the sheet is unmounted, including its closing animation.
+class _AccountEditorContent extends StatefulWidget {
+  const _AccountEditorContent({
+    required this.supplierId,
+    required this.builder,
+  });
+
+  final String? supplierId;
+  final Widget Function(
+    BuildContext,
+    TextEditingController,
+    TextEditingController,
+  )
+  builder;
+
+  @override
+  State<_AccountEditorContent> createState() => _AccountEditorContentState();
+}
+
+class _AccountEditorContentState extends State<_AccountEditorContent> {
+  late final TextEditingController _supplierController;
+  final TextEditingController _reasonController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _supplierController = TextEditingController(text: widget.supplierId);
+  }
+
+  @override
+  void dispose() {
+    _supplierController.dispose();
+    _reasonController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      widget.builder(context, _supplierController, _reasonController);
 }

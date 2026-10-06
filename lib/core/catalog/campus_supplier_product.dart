@@ -9,6 +9,7 @@ class CampusSupplierProduct {
     required this.status,
     required this.isAvailable,
     this.imageUrl,
+    this.description,
   });
 
   final String id;
@@ -20,6 +21,7 @@ class CampusSupplierProduct {
   final String status;
   final bool isAvailable;
   final String? imageUrl;
+  final String? description;
 
   factory CampusSupplierProduct.fromJson(Map<String, dynamic> json) {
     return CampusSupplierProduct(
@@ -32,6 +34,7 @@ class CampusSupplierProduct {
       status: json['status'] as String,
       isAvailable: json['isAvailable'] as bool,
       imageUrl: json['imageUrl'] as String?,
+      description: json['description'] as String?,
     );
   }
 

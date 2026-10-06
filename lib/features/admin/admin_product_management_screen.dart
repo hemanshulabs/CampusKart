@@ -5,9 +5,17 @@ import '../../core/admin/campus_admin_catalog.dart';
 import '../../core/auth/campus_api_client.dart';
 import '../../core/config/app_theme.dart';
 import 'data/admin_catalog_repository.dart';
+import '../auth/sign_in_screen.dart';
+import 'widgets/admin_audited_action_dialog.dart';
 
 class AdminProductManagementScreen extends StatefulWidget {
-  const AdminProductManagementScreen({super.key});
+  const AdminProductManagementScreen({
+    super.key,
+    this.repository,
+    this.sessionToken,
+  });
+  final AdminCatalogRepository? repository;
+  final Future<String> Function()? sessionToken;
 
   @override
   State<AdminProductManagementScreen> createState() =>
@@ -16,7 +24,9 @@ class AdminProductManagementScreen extends StatefulWidget {
 
 class _AdminProductManagementScreenState
     extends State<AdminProductManagementScreen> {
-  final AdminCatalogRepository _repository = AdminCatalogRepository();
+  late final AdminCatalogRepository _repository;
+  bool _fetching = false;
+  bool _working = false;
   final TextEditingController _searchController = TextEditingController();
   List<CampusAdminCatalogProduct> _products = const [];
   String _filter = 'all';
@@ -27,6 +37,7 @@ class _AdminProductManagementScreenState
   @override
   void initState() {
     super.initState();
+    _repository = widget.repository ?? AdminCatalogRepository();
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
 
@@ -36,10 +47,15 @@ class _AdminProductManagementScreenState
     super.dispose();
   }
 
-  Future<String> _token() async =>
-      (await ClerkAuth.of(context, listen: false).sessionToken()).jwt;
+  Future<String> _token() async {
+    if (widget.sessionToken != null) return widget.sessionToken!();
+    final auth = ClerkAuth.of(context, listen: false);
+    return (await auth.sessionToken()).jwt;
+  }
 
   Future<void> _load() async {
+    if (!mounted || _fetching || _working) return;
+    _fetching = true;
     setState(() {
       _loading = true;
       _error = null;
@@ -59,9 +75,11 @@ class _AdminProductManagementScreenState
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = 'Unable to load catalog management data.';
+        _error = adminLoadFailureMessage(error, 'Catalog management');
       });
       debugPrint('CampusKart admin product management failed: $error');
+    } finally {
+      _fetching = false;
     }
   }
 
@@ -69,30 +87,32 @@ class _AdminProductManagementScreenState
     CampusAdminCatalogProduct product,
     String action,
   ) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('${_label(action)} ${product.name}?'),
-        content: Text(
-          action == 'pause'
-              ? 'This listing will be unavailable to staff until it is resumed.'
-              : 'This listing will become available to staff again.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(_label(action)),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-    setState(() => _busyId = product.id);
+    if (_working || _loading || _error != null) return;
+    setState(() => _working = true);
     try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('${_label(action)} ${product.name}?'),
+          content: Text(
+            action == 'pause'
+                ? 'This listing will be unavailable to staff until it is resumed.'
+                : 'This listing will become available to staff again.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(_label(action)),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+      setState(() => _busyId = product.id);
       final updated = await _repository.reviewProduct(
         await _token(),
         product.id,
@@ -124,18 +144,36 @@ class _AdminProductManagementScreenState
         }
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Product ${_label(action).toLowerCase()}.')),
+        SnackBar(
+          content: Text(
+            action == 'pause' ? 'Product paused.' : 'Product resumed.',
+          ),
+        ),
       );
-    } on CampusApiException catch (error) {
+    } catch (error) {
       if (!mounted) return;
-      setState(() => _busyId = null);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(error.message)));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error is CampusApiException
+                ? error.message
+                : 'Unable to confirm the product change. Refresh before retrying.',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _working = false;
+          _busyId = null;
+        });
+      }
     }
   }
 
   Future<void> _showHistory(CampusAdminCatalogProduct product) async {
+    if (_working || _loading) return;
+    setState(() => _working = true);
     try {
       final events = await _repository.productHistory(
         await _token(),
@@ -174,37 +212,33 @@ class _AdminProductManagementScreenState
           ),
         ),
       );
-    } on CampusApiException catch (error) {
+    } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(error.message)));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(adminLoadFailureMessage(error, 'Product history')),
+          ),
+        );
       }
+    } finally {
+      if (mounted) setState(() => _working = false);
     }
   }
 
   Future<void> _showCategories() async {
-    List<CampusAdminCategory> categories;
+    if (_working || _loading || _error != null) return;
+    setState(() => _working = true);
     try {
-      categories = await _repository.categories(await _token());
-    } on CampusApiException catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(error.message)));
-      }
-      return;
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        isDismissible: false,
+        enableDrag: false,
+        builder: (_) => _CategorySheet(token: _token, repository: _repository),
+      );
+    } finally {
+      if (mounted) setState(() => _working = false);
     }
-    if (!mounted) return;
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (sheetContext) => _CategorySheet(
-        categories: categories,
-        token: _token,
-        repository: _repository,
-      ),
-    );
   }
 
   @override
@@ -216,12 +250,12 @@ class _AdminProductManagementScreenState
       actions: [
         IconButton(
           tooltip: 'Categories',
-          onPressed: _loading ? null : _showCategories,
+          onPressed: _loading || _working ? null : _showCategories,
           icon: const Icon(Icons.category_outlined),
         ),
         IconButton(
           tooltip: 'Refresh products',
-          onPressed: _loading ? null : _load,
+          onPressed: _loading || _working ? null : _load,
           icon: const Icon(Icons.refresh_rounded),
         ),
       ],
@@ -229,21 +263,16 @@ class _AdminProductManagementScreenState
     body: RefreshIndicator(
       onRefresh: _load,
       child: _loading
-          ? const Center(child: CircularProgressIndicator(semanticsLabel: 'Loading catalog management data'))
+          ? const Center(
+              child: CircularProgressIndicator(
+                semanticsLabel: 'Loading catalog management data',
+              ),
+            )
           : _error != null
           ? CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: Center(
-                    child: FilledButton.tonalIcon(
-                      onPressed: _load,
-                      icon: const Icon(Icons.refresh_rounded),
-                      label: Text(_error!),
-                    ),
-                  ),
-                ),
+                SliverFillRemaining(hasScrollBody: false, child: _errorState()),
               ],
             )
           : ListView(
@@ -263,7 +292,7 @@ class _AdminProductManagementScreenState
                     ),
                     suffixIcon: IconButton(
                       tooltip: 'Search',
-                      onPressed: _load,
+                      onPressed: _working ? null : _load,
                       icon: const Icon(Icons.arrow_forward_rounded),
                     ),
                     fillColor: KartColors.canvas,
@@ -303,7 +332,7 @@ class _AdminProductManagementScreenState
                   ..._products.map(_productCard),
               ],
             ),
-          ),
+    ),
   );
 
   Widget _intro() => Container(
@@ -343,10 +372,12 @@ class _AdminProductManagementScreenState
                 label: Text(_label(filter)),
                 selected: filter == _filter,
                 showCheckmark: false,
-                onSelected: (_) {
-                  setState(() => _filter = filter);
-                  _load();
-                },
+                onSelected: _working
+                    ? null
+                    : (_) {
+                        setState(() => _filter = filter);
+                        _load();
+                      },
                 selectedColor: KartColors.ink,
                 backgroundColor: KartColors.canvas,
                 side: BorderSide.none,
@@ -410,7 +441,7 @@ class _AdminProductManagementScreenState
           Row(
             children: [
               OutlinedButton.icon(
-                onPressed: busy ? null : () => _showHistory(product),
+                onPressed: _working ? null : () => _showHistory(product),
                 icon: const Icon(Icons.history_rounded),
                 label: const Text('History'),
               ),
@@ -418,7 +449,7 @@ class _AdminProductManagementScreenState
               if (action != null)
                 Expanded(
                   child: FilledButton.tonal(
-                    onPressed: busy
+                    onPressed: _working
                         ? null
                         : () => _reviewAction(product, action),
                     child: busy
@@ -427,7 +458,8 @@ class _AdminProductManagementScreenState
                             height: 18,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              semanticsLabel: 'Submitting product status change',
+                              semanticsLabel:
+                                  'Submitting product status change',
                             ),
                           )
                         : Text(_label(action)),
@@ -459,6 +491,58 @@ class _AdminProductManagementScreenState
     _ => KartColors.muted,
   };
 
+  Widget _errorState() {
+    final isExpired = _error?.contains('session has expired') == true;
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              isExpired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
+              size: 42,
+              color: KartColors.muted,
+            ),
+            const SizedBox(height: 12),
+            Text(_error!, textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            FilledButton.tonalIcon(
+              onPressed: isExpired
+                  ? () async {
+                      try {
+                        await ClerkAuth.of(context, listen: false).signOut();
+                        if (!mounted) return;
+                        Navigator.of(context).pushAndRemoveUntil(
+                          MaterialPageRoute(
+                            builder: (_) => const SignInScreen(),
+                          ),
+                          (route) => false,
+                        );
+                      } catch (error) {
+                        debugPrint('CampusKart session cleanup failed: $error');
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Unable to sign out. Please try again.'),
+                            ),
+                          );
+                        }
+                      }
+                    }
+                  : _load,
+              icon: Icon(
+                isExpired ? Icons.login_rounded : Icons.refresh_rounded,
+              ),
+              label: Text(isExpired ? 'Sign in' : 'Retry'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   String _label(String value) => value
       .split('_')
       .map(
@@ -470,194 +554,161 @@ class _AdminProductManagementScreenState
 }
 
 class _CategorySheet extends StatefulWidget {
-  const _CategorySheet({
-    required this.categories,
-    required this.token,
-    required this.repository,
-  });
-  final List<CampusAdminCategory> categories;
+  const _CategorySheet({required this.token, required this.repository});
   final Future<String> Function() token;
   final AdminCatalogRepository repository;
-
   @override
   State<_CategorySheet> createState() => _CategorySheetState();
 }
 
 class _CategorySheetState extends State<_CategorySheet> {
-  late List<CampusAdminCategory> _categories = widget.categories;
+  List<CampusAdminCategory> _categories = [];
+  bool _loading = true;
+  bool _working = false;
+  bool _fetching = false;
+  String? _error;
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
 
-  Future<void> _addCategory() async {
-    final name = TextEditingController();
-    final reason = TextEditingController();
-    final created = await showDialog<CampusAdminCategory>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Add category'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: name,
-              decoration: const InputDecoration(labelText: 'Category name'),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: reason,
-              decoration: const InputDecoration(
-                labelText: 'Audit reason',
-                helperText: 'Required and recorded in audit log (min 3 chars).',
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              if (name.text.trim().isEmpty) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Enter a category name.')),
-                );
-                return;
-              }
-              if (reason.text.trim().length < 3) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Enter an audit reason.')),
-                );
-                return;
-              }
-              try {
-                final category = await widget.repository.createCategory(
-                  await widget.token(),
-                  name: name.text.trim(),
-                  reason: reason.text.trim(),
-                );
-                if (context.mounted) Navigator.pop(context, category);
-              } on CampusApiException catch (error) {
-                if (context.mounted) {
-                  ScaffoldMessenger.of(
-                    context,
-                  ).showSnackBar(SnackBar(content: Text(error.message)));
-                }
-              }
-            },
-            child: const Text('Add'),
-          ),
-        ],
-      ),
-    );
-    name.dispose();
-    reason.dispose();
-    if (created != null && mounted) {
-      setState(() => _categories = [..._categories, created]);
+  Future<void> _load() async {
+    if (!mounted || _fetching || _working) return;
+    _fetching = true;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final categories = await widget.repository.categories(
+        await widget.token(),
+      );
+      if (mounted) {
+        setState(() {
+          _categories = categories;
+          _loading = false;
+        });
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _error = adminLoadFailureMessage(error, 'Category management');
+          _loading = false;
+        });
+      }
+    } finally {
+      _fetching = false;
     }
   }
 
-  Future<void> _toggle(CampusAdminCategory category) async {
-    final reason = TextEditingController();
-    final updated = await showDialog<CampusAdminCategory>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(
-          '${category.isActive ? 'Deactivate' : 'Activate'} ${category.name}?',
+  Future<void> _edit([CampusAdminCategory? category]) async {
+    if (_loading || _working || _error != null) return;
+    setState(() => _working = true);
+    try {
+      final updated = await showDialog<CampusAdminCategory>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => AdminAuditedActionDialog<CampusAdminCategory>(
+          title: category == null
+              ? 'Add category'
+              : '${category.isActive ? 'Deactivate' : 'Activate'} ${category.name}?',
+          actionLabel: category == null
+              ? 'Add'
+              : category.isActive
+              ? 'Deactivate'
+              : 'Activate',
+          nameLabel: category == null ? 'Category name' : null,
+          submit: (name, reason) async {
+            final token = await widget.token();
+            return category == null
+                ? widget.repository.createCategory(
+                    token,
+                    name: name,
+                    reason: reason,
+                  )
+                : widget.repository.setCategoryStatus(
+                    token,
+                    category.id,
+                    isActive: !category.isActive,
+                    reason: reason,
+                  );
+          },
         ),
-        content: TextField(
-          controller: reason,
-          minLines: 2,
-          maxLines: 3,
-          decoration: const InputDecoration(
-            labelText: 'Audit reason',
-            helperText: 'Required and recorded in audit log (min 3 chars).',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              if (reason.text.trim().length < 3) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Enter an audit reason.')),
-                );
-                return;
-              }
-              try {
-                final result = await widget.repository.setCategoryStatus(
-                  await widget.token(),
-                  category.id,
-                  isActive: !category.isActive,
-                  reason: reason.text.trim(),
-                );
-                if (context.mounted) Navigator.pop(context, result);
-              } on CampusApiException catch (error) {
-                if (context.mounted) {
-                  ScaffoldMessenger.of(
-                    context,
-                  ).showSnackBar(SnackBar(content: Text(error.message)));
-                }
-              }
-            },
-            child: Text(category.isActive ? 'Deactivate' : 'Activate'),
-          ),
-        ],
-      ),
-    );
-    reason.dispose();
-    if (updated != null && mounted) {
-      setState(
-        () => _categories = [
-          for (final item in _categories)
-            item.id == updated.id ? updated : item,
-        ],
       );
+      if (updated != null && mounted) {
+        setState(() {
+          _categories = category == null
+              ? [..._categories, updated]
+              : [
+                  for (final item in _categories)
+                    item.id == updated.id ? updated : item,
+                ];
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _working = false);
     }
   }
 
   @override
-  Widget build(BuildContext context) => SafeArea(
-    child: ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        Row(
-          children: [
-            const Expanded(
-              child: Text(
-                'Catalog categories',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_working,
+    child: SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Catalog categories',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Add category',
+                onPressed: _loading || _working || _error != null
+                    ? null
+                    : () => _edit(),
+                icon: const Icon(Icons.add_rounded),
+              ),
+              IconButton(
+                tooltip: 'Close categories',
+                onPressed: _working ? null : () => Navigator.pop(context),
+                icon: const Icon(Icons.close),
+              ),
+            ],
+          ),
+          const Text('Inactive categories are hidden from the staff catalog.'),
+          if (_loading)
+            const Center(
+              child: CircularProgressIndicator(
+                semanticsLabel: 'Loading categories',
+              ),
+            )
+          else if (_error != null) ...[
+            Text(_error!),
+            FilledButton.tonal(
+              onPressed: _load,
+              child: const Text('Retry categories'),
+            ),
+          ] else ...[
+            if (_categories.isEmpty)
+              const Text('No categories yet. Add the first category.'),
+            ..._categories.map(
+              (category) => SwitchListTile(
+                title: Text(category.name),
+                subtitle: Text(
+                  category.isActive ? 'Visible to staff' : 'Hidden from staff',
+                ),
+                value: category.isActive,
+                onChanged: _working ? null : (_) => _edit(category),
               ),
             ),
-            IconButton(
-              tooltip: 'Add category',
-              onPressed: _addCategory,
-              icon: const Icon(Icons.add_rounded),
-            ),
           ],
-        ),
-        const Text(
-          'Inactive categories are hidden from the staff catalog.',
-          style: TextStyle(color: KartColors.muted),
-        ),
-        const SizedBox(height: 14),
-        ..._categories.map(
-          (category) => SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(
-              category.name,
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-            subtitle: Text(
-              category.isActive ? 'Visible to staff' : 'Hidden from staff',
-            ),
-            value: category.isActive,
-            onChanged: (_) => _toggle(category),
-          ),
-        ),
-      ],
+        ],
+      ),
     ),
   );
 }

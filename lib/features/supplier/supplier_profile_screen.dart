@@ -2,19 +2,32 @@ import 'package:clerk_flutter/clerk_flutter.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/auth/campus_account.dart';
+import '../../core/auth/campus_api_client.dart';
 import '../../core/config/app_theme.dart';
 import 'data/supplier_workspace_repository.dart';
 import '../auth/get_started_screen.dart';
+import '../auth/sign_in_screen.dart';
 
 class SupplierProfileScreen extends StatefulWidget {
-  const SupplierProfileScreen({super.key});
+  const SupplierProfileScreen({
+    super.key,
+    this.repository,
+    this.sessionToken,
+    this.signOut,
+  });
+
+  final SupplierWorkspaceRepository? repository;
+  final Future<String> Function()? sessionToken;
+  final Future<void> Function()? signOut;
 
   @override
   State<SupplierProfileScreen> createState() => _SupplierProfileScreenState();
 }
 
 class _SupplierProfileScreenState extends State<SupplierProfileScreen> {
-  final SupplierWorkspaceRepository _repository = SupplierWorkspaceRepository();
+  late final SupplierWorkspaceRepository _repository;
+  bool _fetching = false;
+  bool _signingOut = false;
   CampusAccount? _account;
   bool _loading = true;
   String? _error;
@@ -22,13 +35,20 @@ class _SupplierProfileScreenState extends State<SupplierProfileScreen> {
   @override
   void initState() {
     super.initState();
+    _repository = widget.repository ?? SupplierWorkspaceRepository();
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadAccount());
   }
 
-  Future<String> _token() async =>
-      (await ClerkAuth.of(context, listen: false).sessionToken()).jwt;
+  Future<String> _token() async {
+    final provider = widget.sessionToken;
+    if (provider != null) return provider();
+    final auth = ClerkAuth.of(context, listen: false);
+    return (await auth.sessionToken()).jwt;
+  }
 
   Future<void> _loadAccount() async {
+    if (!mounted || _fetching || _signingOut) return;
+    _fetching = true;
     setState(() {
       _loading = true;
       _error = null;
@@ -36,6 +56,14 @@ class _SupplierProfileScreenState extends State<SupplierProfileScreen> {
     try {
       final account = await _repository.account(await _token());
       if (!mounted) return;
+      if (account.role != CampusRole.supplier ||
+          account.status != 'active' ||
+          account.supplierId?.trim().isNotEmpty != true) {
+        throw const CampusApiException(
+          'Supplier access unavailable',
+          statusCode: 403,
+        );
+      }
       setState(() {
         _account = account;
         _loading = false;
@@ -44,19 +72,50 @@ class _SupplierProfileScreenState extends State<SupplierProfileScreen> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = 'Unable to load your supplier access details.';
+        _error = error is CampusApiException
+            ? switch (error.statusCode) {
+                401 =>
+                  'Your session has expired. Sign out and sign in again to view your supplier profile.',
+                403 =>
+                  'Supplier access is unavailable. Contact the CampusKart administrator.',
+                _ =>
+                  'Your supplier profile is temporarily unavailable. Retry when the service is ready.',
+              }
+            : 'You appear to be offline. Reconnect to campus Wi-Fi or the approved VPN, then retry.';
       });
       debugPrint('CampusKart supplier profile failed: $error');
+    } finally {
+      _fetching = false;
     }
   }
 
   Future<void> _signOut() async {
-    await ClerkAuth.of(context, listen: false).signOut();
-    if (!mounted) return;
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => const GetStartedScreen()),
-      (route) => false,
-    );
+    if (_signingOut) return;
+    setState(() => _signingOut = true);
+    try {
+      final signOut = widget.signOut;
+      if (signOut != null) {
+        await signOut();
+      } else {
+        await ClerkAuth.of(context, listen: false).signOut();
+      }
+      if (!mounted) return;
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const GetStartedScreen()),
+        (route) => false,
+      );
+    } catch (error) {
+      debugPrint('CampusKart supplier sign out failed: $error');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Unable to sign out. Please try again.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _signingOut = false);
+    }
   }
 
   @override
@@ -68,7 +127,7 @@ class _SupplierProfileScreenState extends State<SupplierProfileScreen> {
       actions: [
         IconButton(
           tooltip: 'Refresh profile',
-          onPressed: _loading ? null : _loadAccount,
+          onPressed: _loading || _signingOut ? null : _loadAccount,
           icon: const Icon(Icons.refresh_rounded),
         ),
       ],
@@ -76,15 +135,16 @@ class _SupplierProfileScreenState extends State<SupplierProfileScreen> {
     body: RefreshIndicator(
       onRefresh: _loadAccount,
       child: _loading
-          ? const Center(child: CircularProgressIndicator(semanticsLabel: 'Loading supplier profile'))
+          ? const Center(
+              child: CircularProgressIndicator(
+                semanticsLabel: 'Loading supplier profile',
+              ),
+            )
           : _error != null
           ? CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: _errorState(),
-                ),
+                SliverFillRemaining(hasScrollBody: false, child: _errorState()),
               ],
             )
           : ListView(
@@ -106,45 +166,85 @@ class _SupplierProfileScreenState extends State<SupplierProfileScreen> {
                   'Need help?',
                   'Contact the college administrator through the approved support channel and include your supplier ID.',
                 ),
-                const SizedBox(height: 24),
-                OutlinedButton.icon(
-                  onPressed: _signOut,
-                  icon: const Icon(Icons.logout_rounded),
-                  label: const Text('Sign out'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: KartColors.primary,
-                    side: const BorderSide(color: KartColors.primary),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
-                ),
               ],
             ),
-          ),
-  );
-
-  Widget _errorState() => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(
-            Icons.cloud_off_rounded,
-            size: 42,
-            color: KartColors.muted,
-          ),
-          const SizedBox(height: 12),
-          Text(_error!, textAlign: TextAlign.center),
-          const SizedBox(height: 16),
-          FilledButton.tonalIcon(
-            onPressed: _loadAccount,
-            icon: const Icon(Icons.refresh_rounded),
-            label: const Text('Try again'),
-          ),
-        ],
+    ),
+    bottomNavigationBar: SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+        child: OutlinedButton.icon(
+          onPressed: _signingOut ? null : _signOut,
+          icon: _signingOut
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    semanticsLabel: 'Signing out',
+                  ),
+                )
+              : const Icon(Icons.logout_rounded),
+          label: Text(_signingOut ? 'Signing out...' : 'Sign out'),
+        ),
       ),
     ),
   );
+
+  Widget _errorState() {
+    final isExpired = _error?.contains('session has expired') == true;
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              isExpired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
+              size: 42,
+              color: KartColors.muted,
+            ),
+            const SizedBox(height: 12),
+            Text(_error!, textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            FilledButton.tonalIcon(
+              onPressed: isExpired
+                  ? () async {
+                      if (_signingOut) return;
+                      setState(() => _signingOut = true);
+                      try {
+                        await ClerkAuth.of(context, listen: false).signOut();
+                        if (!mounted) return;
+                        Navigator.of(context).pushAndRemoveUntil(
+                          MaterialPageRoute(
+                            builder: (_) => const SignInScreen(),
+                          ),
+                          (route) => false,
+                        );
+                      } catch (error) {
+                        debugPrint('CampusKart session cleanup failed: $error');
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Unable to sign out. Please try again.'),
+                            ),
+                          );
+                        }
+                      } finally {
+                        if (mounted) setState(() => _signingOut = false);
+                      }
+                    }
+                  : _loadAccount,
+              icon: Icon(
+                isExpired ? Icons.login_rounded : Icons.refresh_rounded,
+              ),
+              label: Text(isExpired ? 'Sign in' : 'Retry'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget _identityCard(CampusAccount account) => Container(
     padding: const EdgeInsets.all(16),
@@ -162,6 +262,7 @@ class _SupplierProfileScreenState extends State<SupplierProfileScreen> {
             Icons.storefront_rounded,
             color: KartColors.ink,
             size: 26,
+            semanticLabel: 'Supplier profile icon',
           ),
         ),
         const SizedBox(height: 12),

@@ -5,9 +5,17 @@ import '../../core/admin/campus_supplier_organization.dart';
 import '../../core/auth/campus_api_client.dart';
 import '../../core/config/app_theme.dart';
 import 'data/admin_supplier_repository.dart';
+import '../auth/sign_in_screen.dart';
 
 class AdminSupplierManagementScreen extends StatefulWidget {
-  const AdminSupplierManagementScreen({super.key});
+  const AdminSupplierManagementScreen({
+    super.key,
+    this.repository,
+    this.sessionToken,
+  });
+
+  final AdminSupplierRepository? repository;
+  final Future<String> Function()? sessionToken;
 
   @override
   State<AdminSupplierManagementScreen> createState() =>
@@ -16,7 +24,9 @@ class AdminSupplierManagementScreen extends StatefulWidget {
 
 class _AdminSupplierManagementScreenState
     extends State<AdminSupplierManagementScreen> {
-  final AdminSupplierRepository _repository = AdminSupplierRepository();
+  late final AdminSupplierRepository _repository;
+  bool _fetching = false;
+  bool _working = false;
   List<CampusSupplierOrganization> _suppliers = const [];
   String _filter = 'all';
   bool _loading = true;
@@ -26,13 +36,20 @@ class _AdminSupplierManagementScreenState
   @override
   void initState() {
     super.initState();
+    _repository = widget.repository ?? AdminSupplierRepository();
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
 
-  Future<String> _token() async =>
-      (await ClerkAuth.of(context, listen: false).sessionToken()).jwt;
+  Future<String> _token() async {
+    final provider = widget.sessionToken;
+    if (provider != null) return provider();
+    final auth = ClerkAuth.of(context, listen: false);
+    return (await auth.sessionToken()).jwt;
+  }
 
   Future<void> _load() async {
+    if (!mounted || _fetching || _working) return;
+    _fetching = true;
     setState(() {
       _loading = true;
       _error = null;
@@ -51,262 +68,388 @@ class _AdminSupplierManagementScreenState
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = 'Unable to load supplier approvals.';
+        _error = error is CampusApiException
+            ? switch (error.statusCode) {
+                401 =>
+                  'Your session has expired. Sign in again to manage suppliers.',
+                403 =>
+                  'Supplier management access is unavailable. Contact the CampusKart administrator.',
+                _ =>
+                  'Supplier approvals are temporarily unavailable. Retry when the service is ready.',
+              }
+            : 'You appear to be offline. Reconnect to campus Wi-Fi or the approved VPN, then retry.';
       });
       debugPrint('CampusKart supplier management failed: $error');
+    } finally {
+      _fetching = false;
     }
   }
 
   Future<void> _register() async {
-    final name = TextEditingController();
-    final contactName = TextEditingController();
-    final contactEmail = TextEditingController();
-    final reason = TextEditingController();
+    if (_loading || _working || _error != null) return;
     var saving = false;
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (context, setSheetState) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            20,
-            20,
-            MediaQuery.viewInsetsOf(context).bottom + 24,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Register supplier organization',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 6),
-                const Text(
-                  'New organizations remain pending until an administrator verifies and approves them.',
-                  style: TextStyle(color: KartColors.muted),
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: name,
-                  enabled: !saving,
-                  decoration: const InputDecoration(
-                    labelText: 'Organization name',
+    setState(() => _working = true);
+    try {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        isDismissible: false,
+        enableDrag: false,
+        builder: (sheetContext) => _SupplierFormFields(
+          count: 4,
+          builder: (sheetContext, fields) {
+            final name = fields[0];
+            final contactName = fields[1];
+            final contactEmail = fields[2];
+            final reason = fields[3];
+            return StatefulBuilder(
+              builder: (context, setSheetState) => PopScope(
+                canPop: !saving,
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    20,
+                    20,
+                    20,
+                    MediaQuery.viewInsetsOf(context).bottom + 24,
+                  ),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Register supplier organization',
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        const Text(
+                          'New organizations remain pending until an administrator verifies and approves them.',
+                          style: TextStyle(color: KartColors.muted),
+                        ),
+                        const SizedBox(height: 16),
+                        TextField(
+                          controller: name,
+                          enabled: !saving,
+                          decoration: const InputDecoration(
+                            labelText: 'Organization name',
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: contactName,
+                          enabled: !saving,
+                          decoration: const InputDecoration(
+                            labelText: 'Approved contact name',
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: contactEmail,
+                          enabled: !saving,
+                          keyboardType: TextInputType.emailAddress,
+                          decoration: const InputDecoration(
+                            labelText: 'Approved contact email',
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: reason,
+                          enabled: !saving,
+                          minLines: 2,
+                          maxLines: 4,
+                          decoration: const InputDecoration(
+                            labelText: 'Verification reason',
+                            helperText:
+                                'At least 3 characters; stored in the audit record.',
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton(
+                            onPressed: saving
+                                ? null
+                                : () async {
+                                    if (name.text.trim().length < 2 ||
+                                        reason.text.trim().length < 3) {
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                            'Enter an organization name and verification reason.',
+                                          ),
+                                        ),
+                                      );
+                                      return;
+                                    }
+                                    setSheetState(() => saving = true);
+                                    try {
+                                      final created = await _repository
+                                          .register(
+                                            await _token(),
+                                            name: name.text.trim(),
+                                            contactName: contactName.text
+                                                .trim(),
+                                            contactEmail: contactEmail.text
+                                                .trim(),
+                                            reason: reason.text.trim(),
+                                          );
+                                      if (!mounted) return;
+                                      setState(() {
+                                        if (_filter == 'all' ||
+                                            _filter == created.status) {
+                                          _suppliers = [..._suppliers, created]
+                                            ..sort(
+                                              (a, b) =>
+                                                  a.name.compareTo(b.name),
+                                            );
+                                        }
+                                      });
+                                      if (sheetContext.mounted) {
+                                        await _closeForm(
+                                          sheetContext,
+                                          () => setSheetState(
+                                            () => saving = false,
+                                          ),
+                                        );
+                                      }
+                                      if (!mounted) return;
+                                      ScaffoldMessenger.of(this.context)
+                                        ..hideCurrentSnackBar()
+                                        ..showSnackBar(
+                                          const SnackBar(
+                                            content: Text(
+                                              'Supplier organization registered for review.',
+                                            ),
+                                          ),
+                                        );
+                                    } on CampusApiException catch (error) {
+                                      if (sheetContext.mounted) {
+                                        setSheetState(() => saving = false);
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
+                                          SnackBar(
+                                            content: Text(error.message),
+                                          ),
+                                        );
+                                      }
+                                    } catch (error) {
+                                      debugPrint(
+                                        'CampusKart supplier registration failed: $error',
+                                      );
+                                      if (sheetContext.mounted) {
+                                        setSheetState(() => saving = false);
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
+                                          const SnackBar(
+                                            content: Text(
+                                              'Unable to confirm registration. Your draft is retained; refresh the supplier list before submitting again.',
+                                            ),
+                                          ),
+                                        );
+                                      }
+                                    }
+                                  },
+                            child: saving
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      semanticsLabel:
+                                          'Registering pending supplier',
+                                    ),
+                                  )
+                                : const Text('Register pending supplier'),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        TextButton(
+                          onPressed: saving
+                              ? null
+                              : () => Navigator.pop(sheetContext),
+                          child: const Text('Cancel'),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: contactName,
-                  enabled: !saving,
-                  decoration: const InputDecoration(
-                    labelText: 'Approved contact name',
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: contactEmail,
-                  enabled: !saving,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(
-                    labelText: 'Approved contact email',
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: reason,
-                  enabled: !saving,
-                  minLines: 2,
-                  maxLines: 4,
-                  decoration: const InputDecoration(
-                    labelText: 'Verification reason',
-                    helperText:
-                        'At least 3 characters; stored in the audit record.',
-                  ),
-                ),
-                const SizedBox(height: 18),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    onPressed: saving
-                        ? null
-                        : () async {
-                            if (name.text.trim().length < 2 ||
-                                reason.text.trim().length < 3) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Enter an organization name and verification reason.',
-                                  ),
-                                ),
-                              );
-                              return;
-                            }
-                            setSheetState(() => saving = true);
-                            try {
-                              final created = await _repository.register(
-                                await _token(),
-                                name: name.text.trim(),
-                                contactName: contactName.text.trim(),
-                                contactEmail: contactEmail.text.trim(),
-                                reason: reason.text.trim(),
-                              );
-                              if (!mounted) return;
-                              setState(() {
-                                if (_filter == 'all' ||
-                                    _filter == created.status) {
-                                  _suppliers = [..._suppliers, created]
-                                    ..sort((a, b) => a.name.compareTo(b.name));
-                                }
-                              });
-                              if (sheetContext.mounted) {
-                                Navigator.pop(sheetContext);
-                              }
-                              ScaffoldMessenger.of(this.context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Supplier organization registered for review.',
-                                  ),
-                                ),
-                              );
-                            } on CampusApiException catch (error) {
-                              if (sheetContext.mounted) {
-                                setSheetState(() => saving = false);
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text(error.message)),
-                                );
-                              }
-                            }
-                          },
-                    child: saving
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              semanticsLabel: 'Registering pending supplier',
-                            ),
-                          )
-                        : const Text('Register pending supplier'),
-                  ),
-                ),
-              ],
-            ),
-          ),
+              ),
+            );
+          },
         ),
-      ),
-    );
-    name.dispose();
-    contactName.dispose();
-    contactEmail.dispose();
-    reason.dispose();
+      );
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
   }
 
   Future<void> _updateStatus(
     CampusSupplierOrganization supplier,
     String nextStatus,
   ) async {
-    final reason = TextEditingController();
+    if (_loading || _working || _error != null) return;
     var saving = false;
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: Text('${_label(nextStatus)} ${supplier.name}?'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                nextStatus == 'suspended'
-                    ? 'This suspends linked supplier accounts. Re-approval does not automatically restore individual account access.'
-                    : 'Confirm that the organization and contact have been verified.',
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: reason,
-                enabled: !saving,
-                minLines: 2,
-                maxLines: 3,
-                decoration: const InputDecoration(labelText: 'Audit reason'),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: saving ? null : () => Navigator.pop(dialogContext),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: saving
-                  ? null
-                  : () async {
-                      if (reason.text.trim().length < 3) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Enter an audit reason.'),
-                          ),
-                        );
-                        return;
-                      }
-                      setDialogState(() => saving = true);
-                      setState(() => _busyId = supplier.id);
-                      try {
-                        final updated = await _repository.setStatus(
-                          await _token(),
-                          supplier.id,
-                          status: nextStatus,
-                          reason: reason.text.trim(),
-                        );
-                        if (!mounted) return;
-                        setState(() {
-                          _busyId = null;
-                          if (_filter != 'all' && _filter != updated.status) {
-                            _suppliers = _suppliers
-                                .where((item) => item.id != updated.id)
-                                .toList();
-                          } else {
-                            _suppliers = [
-                              for (final item in _suppliers)
-                                item.id == updated.id ? updated : item,
-                            ];
-                          }
-                        });
-                        if (dialogContext.mounted) Navigator.pop(dialogContext);
-                        ScaffoldMessenger.of(this.context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              'Supplier ${_label(nextStatus).toLowerCase()}.',
-                            ),
-                          ),
-                        );
-                      } on CampusApiException catch (error) {
-                        if (mounted) setState(() => _busyId = null);
-                        if (dialogContext.mounted) {
-                          setDialogState(() => saving = false);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(error.message)),
-                          );
-                        }
-                      }
-                    },
-              child: saving
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        semanticsLabel: 'Updating supplier status',
+    setState(() => _working = true);
+    try {
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => _SupplierFormFields(
+          count: 1,
+          builder: (dialogContext, fields) {
+            final reason = fields.single;
+            return StatefulBuilder(
+              builder: (context, setDialogState) => PopScope(
+                canPop: !saving,
+                child: AlertDialog(
+                  title: Text('${_label(nextStatus)} ${supplier.name}?'),
+                  content: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        nextStatus == 'suspended'
+                            ? 'This suspends linked supplier accounts. Re-approval does not automatically restore individual account access.'
+                            : 'Confirm that the organization and contact have been verified.',
                       ),
-                    )
-                  : Text(_label(nextStatus)),
-            ),
-          ],
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: reason,
+                        enabled: !saving,
+                        minLines: 2,
+                        maxLines: 3,
+                        decoration: const InputDecoration(
+                          labelText: 'Audit reason',
+                        ),
+                      ),
+                    ],
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: saving
+                          ? null
+                          : () => Navigator.pop(dialogContext),
+                      child: const Text('Cancel'),
+                    ),
+                    FilledButton(
+                      onPressed: saving
+                          ? null
+                          : () async {
+                              if (reason.text.trim().length < 3) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Enter an audit reason.'),
+                                  ),
+                                );
+                                return;
+                              }
+                              setDialogState(() => saving = true);
+                              setState(() => _busyId = supplier.id);
+                              try {
+                                final updated = await _repository.setStatus(
+                                  await _token(),
+                                  supplier.id,
+                                  status: nextStatus,
+                                  reason: reason.text.trim(),
+                                );
+                                if (!mounted) return;
+                                setState(() {
+                                  _busyId = null;
+                                  if (_filter != 'all' &&
+                                      _filter != updated.status) {
+                                    _suppliers = _suppliers
+                                        .where((item) => item.id != updated.id)
+                                        .toList();
+                                  } else {
+                                    _suppliers = [
+                                      for (final item in _suppliers)
+                                        item.id == updated.id ? updated : item,
+                                    ];
+                                  }
+                                });
+                                if (dialogContext.mounted) {
+                                  await _closeForm(
+                                    dialogContext,
+                                    () => setDialogState(() => saving = false),
+                                  );
+                                }
+                                if (!mounted) return;
+                                ScaffoldMessenger.of(this.context)
+                                  ..hideCurrentSnackBar()
+                                  ..showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        'Supplier ${_label(nextStatus).toLowerCase()}.',
+                                      ),
+                                    ),
+                                  );
+                              } on CampusApiException catch (error) {
+                                if (mounted) setState(() => _busyId = null);
+                                if (dialogContext.mounted) {
+                                  setDialogState(() => saving = false);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text(error.message)),
+                                  );
+                                }
+                              } catch (error) {
+                                debugPrint(
+                                  'CampusKart supplier status update failed: $error',
+                                );
+                                if (mounted) setState(() => _busyId = null);
+                                if (dialogContext.mounted) {
+                                  setDialogState(() => saving = false);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'Unable to confirm the supplier update. Your reason is retained; reconnect and retry.',
+                                      ),
+                                    ),
+                                  );
+                                }
+                              }
+                            },
+                      child: saving
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                semanticsLabel: 'Updating supplier status',
+                              ),
+                            )
+                          : Text(_label(nextStatus)),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
         ),
-      ),
-    );
-    reason.dispose();
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _working = false;
+          _busyId = null;
+        });
+      }
+    }
+  }
+
+  Future<void> _closeForm(
+    BuildContext formContext,
+    VoidCallback release,
+  ) async {
+    release();
+    await WidgetsBinding.instance.endOfFrame;
+    if (formContext.mounted) Navigator.pop(formContext);
   }
 
   @override
@@ -318,28 +461,29 @@ class _AdminSupplierManagementScreenState
       actions: [
         IconButton(
           tooltip: 'Refresh suppliers',
-          onPressed: _loading ? null : _load,
+          onPressed: _loading || _working ? null : _load,
           icon: const Icon(Icons.refresh_rounded),
         ),
       ],
     ),
     floatingActionButton: FloatingActionButton.extended(
-      onPressed: _loading ? null : _register,
+      onPressed: _loading || _working || _error != null ? null : _register,
       icon: const Icon(Icons.add_business_outlined),
       label: const Text('Register supplier'),
     ),
     body: RefreshIndicator(
       onRefresh: _load,
       child: _loading
-          ? const Center(child: CircularProgressIndicator(semanticsLabel: 'Loading supplier management data'))
+          ? const Center(
+              child: CircularProgressIndicator(
+                semanticsLabel: 'Loading supplier management data',
+              ),
+            )
           : _error != null
           ? CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: _errorState(),
-                ),
+                SliverFillRemaining(hasScrollBody: false, child: _errorState()),
               ],
             )
           : ListView(
@@ -361,7 +505,7 @@ class _AdminSupplierManagementScreenState
                   ..._suppliers.map(_supplierCard),
               ],
             ),
-          ),
+    ),
   );
 
   Widget _intro() => Container(
@@ -401,10 +545,12 @@ class _AdminSupplierManagementScreenState
                 label: Text(_label(filter)),
                 selected: filter == _filter,
                 showCheckmark: false,
-                onSelected: (_) {
-                  setState(() => _filter = filter);
-                  _load();
-                },
+                onSelected: _loading || _working
+                    ? null
+                    : (_) {
+                        setState(() => _filter = filter);
+                        _load();
+                      },
                 selectedColor: KartColors.ink,
                 backgroundColor: KartColors.canvas,
                 side: BorderSide.none,
@@ -476,7 +622,7 @@ class _AdminSupplierManagementScreenState
             SizedBox(
               width: double.infinity,
               child: FilledButton.tonal(
-                onPressed: busy
+                onPressed: _working
                     ? null
                     : () => _updateStatus(supplier, nextStatus),
                 child: busy
@@ -515,13 +661,57 @@ class _AdminSupplierManagementScreenState
     ),
   );
 
-  Widget _errorState() => Center(
-    child: FilledButton.tonalIcon(
-      onPressed: _load,
-      icon: const Icon(Icons.refresh_rounded),
-      label: Text(_error!),
-    ),
-  );
+  Widget _errorState() {
+    final isExpired = _error?.contains('session has expired') == true;
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              isExpired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
+              size: 42,
+              color: KartColors.muted,
+            ),
+            const SizedBox(height: 12),
+            Text(_error!, textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            FilledButton.tonalIcon(
+              onPressed: isExpired
+                  ? () async {
+                      try {
+                        await ClerkAuth.of(context, listen: false).signOut();
+                        if (!mounted) return;
+                        Navigator.of(context).pushAndRemoveUntil(
+                          MaterialPageRoute(
+                            builder: (_) => const SignInScreen(),
+                          ),
+                          (route) => false,
+                        );
+                      } catch (error) {
+                        debugPrint('CampusKart session cleanup failed: $error');
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Unable to sign out. Please try again.'),
+                            ),
+                          );
+                        }
+                      }
+                    }
+                  : _load,
+              icon: Icon(
+                isExpired ? Icons.login_rounded : Icons.refresh_rounded,
+              ),
+              label: Text(isExpired ? 'Sign in' : 'Retry'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   Color _statusColor(String status) => switch (status) {
     'active' => const Color(0xFF17634A),
@@ -539,4 +729,35 @@ class _AdminSupplierManagementScreenState
 
   String _label(String value) =>
       value.isEmpty ? value : '${value[0].toUpperCase()}${value.substring(1)}';
+}
+
+/// Keep controllers alive through dialog/sheet closing animations.
+class _SupplierFormFields extends StatefulWidget {
+  const _SupplierFormFields({required this.count, required this.builder});
+  final int count;
+  final Widget Function(BuildContext, List<TextEditingController>) builder;
+
+  @override
+  State<_SupplierFormFields> createState() => _SupplierFormFieldsState();
+}
+
+class _SupplierFormFieldsState extends State<_SupplierFormFields> {
+  late final List<TextEditingController> _fields;
+
+  @override
+  void initState() {
+    super.initState();
+    _fields = List.generate(widget.count, (_) => TextEditingController());
+  }
+
+  @override
+  void dispose() {
+    for (final field in _fields) {
+      field.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _fields);
 }

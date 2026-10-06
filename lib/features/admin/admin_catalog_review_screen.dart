@@ -5,9 +5,17 @@ import '../../core/auth/campus_api_client.dart';
 import '../../core/catalog/campus_catalog_review_product.dart';
 import '../../core/config/app_theme.dart';
 import 'data/admin_catalog_repository.dart';
+import '../auth/sign_in_screen.dart';
 
 class AdminCatalogReviewScreen extends StatefulWidget {
-  const AdminCatalogReviewScreen({super.key});
+  const AdminCatalogReviewScreen({
+    super.key,
+    this.repository,
+    this.sessionToken,
+  });
+
+  final AdminCatalogRepository? repository;
+  final Future<String> Function()? sessionToken;
 
   @override
   State<AdminCatalogReviewScreen> createState() =>
@@ -15,7 +23,9 @@ class AdminCatalogReviewScreen extends StatefulWidget {
 }
 
 class _AdminCatalogReviewScreenState extends State<AdminCatalogReviewScreen> {
-  final AdminCatalogRepository _repository = AdminCatalogRepository();
+  late final AdminCatalogRepository _repository;
+  bool _fetching = false;
+  bool _reviewing = false;
   List<CampusCatalogReviewProduct> _products = const [];
   bool _loading = true;
   String? _error;
@@ -24,13 +34,20 @@ class _AdminCatalogReviewScreenState extends State<AdminCatalogReviewScreen> {
   @override
   void initState() {
     super.initState();
+    _repository = widget.repository ?? AdminCatalogRepository();
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadQueue());
   }
 
-  Future<String> _token() async =>
-      (await ClerkAuth.of(context, listen: false).sessionToken()).jwt;
+  Future<String> _token() async {
+    final provider = widget.sessionToken;
+    if (provider != null) return provider();
+    final auth = ClerkAuth.of(context, listen: false);
+    return (await auth.sessionToken()).jwt;
+  }
 
   Future<void> _loadQueue() async {
+    if (!mounted || _fetching || _reviewing) return;
+    _fetching = true;
     setState(() {
       _loading = true;
       _error = null;
@@ -46,9 +63,20 @@ class _AdminCatalogReviewScreenState extends State<AdminCatalogReviewScreen> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = 'Unable to load the catalog review queue.';
+        _error = error is CampusApiException
+            ? switch (error.statusCode) {
+                401 =>
+                  'Your session has expired. Sign in again to review the catalog.',
+                403 =>
+                  'Catalog review access is unavailable. Contact the CampusKart administrator.',
+                _ =>
+                  'Catalog review is temporarily unavailable. Retry when the service is ready.',
+              }
+            : 'You appear to be offline. Reconnect to campus Wi-Fi or the approved VPN, then retry.';
       });
       debugPrint('CampusKart admin catalog review failed: $error');
+    } finally {
+      _fetching = false;
     }
   }
 
@@ -56,11 +84,12 @@ class _AdminCatalogReviewScreenState extends State<AdminCatalogReviewScreen> {
     CampusCatalogReviewProduct product,
     String action,
   ) async {
-    final confirmed = await _confirmAction(product, action);
-    if (!confirmed || !mounted) return;
-
-    setState(() => _busyProductId = product.id);
+    if (_reviewing || _loading || _error != null) return;
+    setState(() => _reviewing = true);
     try {
+      final confirmed = await _confirmAction(product, action);
+      if (!confirmed || !mounted) return;
+      setState(() => _busyProductId = product.id);
       await _repository.reviewProduct(await _token(), product.id, action);
       if (!mounted) return;
       setState(() {
@@ -68,17 +97,37 @@ class _AdminCatalogReviewScreenState extends State<AdminCatalogReviewScreen> {
           for (final item in _products)
             if (item.id != product.id) item,
         ];
-        _busyProductId = null;
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Product ${_label(action).toLowerCase()}.')),
+        SnackBar(
+          content: Text(
+            action == 'approve' ? 'Product approved.' : 'Product rejected.',
+          ),
+        ),
       );
     } on CampusApiException catch (error) {
       if (!mounted) return;
-      setState(() => _busyProductId = null);
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(error.message)));
+    } catch (error) {
+      debugPrint('CampusKart catalog review submission failed: $error');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Unable to confirm the review decision. Reconnect and refresh the queue before trying again.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _reviewing = false;
+          _busyProductId = null;
+        });
+      }
     }
   }
 
@@ -120,7 +169,7 @@ class _AdminCatalogReviewScreenState extends State<AdminCatalogReviewScreen> {
       actions: [
         IconButton(
           tooltip: 'Refresh review queue',
-          onPressed: _loading ? null : _loadQueue,
+          onPressed: _loading || _reviewing ? null : _loadQueue,
           icon: const Icon(Icons.refresh_rounded),
         ),
       ],
@@ -128,15 +177,16 @@ class _AdminCatalogReviewScreenState extends State<AdminCatalogReviewScreen> {
     body: RefreshIndicator(
       onRefresh: _loadQueue,
       child: _loading
-          ? const Center(child: CircularProgressIndicator(semanticsLabel: 'Loading catalog review queue'))
+          ? const Center(
+              child: CircularProgressIndicator(
+                semanticsLabel: 'Loading catalog review queue',
+              ),
+            )
           : _error != null
           ? CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: _errorState(),
-                ),
+                SliverFillRemaining(hasScrollBody: false, child: _errorState()),
               ],
             )
           : _products.isEmpty
@@ -148,7 +198,11 @@ class _AdminCatalogReviewScreenState extends State<AdminCatalogReviewScreen> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: const [
-                      Icon(Icons.task_alt_rounded, size: 54, color: KartColors.muted),
+                      Icon(
+                        Icons.task_alt_rounded,
+                        size: 54,
+                        color: KartColors.muted,
+                      ),
                       SizedBox(height: 12),
                       Text('No products are waiting for review.'),
                     ],
@@ -166,29 +220,57 @@ class _AdminCatalogReviewScreenState extends State<AdminCatalogReviewScreen> {
     ),
   );
 
-  Widget _errorState() => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(
-            Icons.cloud_off_rounded,
-            size: 42,
-            color: KartColors.muted,
-          ),
-          const SizedBox(height: 12),
-          Text(_error!, textAlign: TextAlign.center),
-          const SizedBox(height: 16),
-          FilledButton.tonalIcon(
-            onPressed: _loadQueue,
-            icon: const Icon(Icons.refresh_rounded),
-            label: const Text('Try again'),
-          ),
-        ],
+  Widget _errorState() {
+    final isExpired = _error?.contains('session has expired') == true;
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              isExpired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
+              size: 42,
+              color: KartColors.muted,
+            ),
+            const SizedBox(height: 12),
+            Text(_error!, textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            FilledButton.tonalIcon(
+              onPressed: isExpired
+                  ? () async {
+                      try {
+                        await ClerkAuth.of(context, listen: false).signOut();
+                        if (!mounted) return;
+                        Navigator.of(context).pushAndRemoveUntil(
+                          MaterialPageRoute(
+                            builder: (_) => const SignInScreen(),
+                          ),
+                          (route) => false,
+                        );
+                      } catch (error) {
+                        debugPrint('CampusKart session cleanup failed: $error');
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Unable to sign out. Please try again.'),
+                            ),
+                          );
+                        }
+                      }
+                    }
+                  : _loadQueue,
+              icon: Icon(
+                isExpired ? Icons.login_rounded : Icons.refresh_rounded,
+              ),
+              label: Text(isExpired ? 'Sign in' : 'Retry'),
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _productCard(CampusCatalogReviewProduct product) {
     final busy = _busyProductId == product.id;
@@ -230,14 +312,18 @@ class _AdminCatalogReviewScreenState extends State<AdminCatalogReviewScreen> {
             children: [
               Expanded(
                 child: OutlinedButton(
-                  onPressed: busy ? null : () => _review(product, 'reject'),
+                  onPressed: _reviewing
+                      ? null
+                      : () => _review(product, 'reject'),
                   child: const Text('Reject'),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: FilledButton(
-                  onPressed: busy ? null : () => _review(product, 'approve'),
+                  onPressed: _reviewing
+                      ? null
+                      : () => _review(product, 'approve'),
                   child: busy
                       ? const SizedBox(
                           width: 18,
