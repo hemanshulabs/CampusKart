@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -167,6 +168,38 @@ class CampusApiClient {
               CampusSupplierProduct.fromJson(item as Map<String, dynamic>),
         )
         .toList(growable: false);
+  }
+
+  Future<String> uploadSupplierProductImage(
+    String sessionToken, {
+    required Uint8List bytes,
+    required String contentType,
+  }) async {
+    final response = await _client.post(
+      Uri.parse('${RuntimeConfig.apiBaseUrl}/supplier/products/image'),
+      headers: {
+        'Authorization': 'Bearer $sessionToken',
+        'Accept': 'application/json',
+        'Content-Type': contentType,
+      },
+      body: bytes,
+    );
+    final body = response.body.isEmpty
+        ? const <String, dynamic>{}
+        : jsonDecode(response.body) as Map<String, dynamic>;
+    if (response.statusCode != 201) {
+      throw CampusApiException(
+        body['error'] as String? ?? 'Unable to upload product photo.',
+        statusCode: response.statusCode,
+      );
+    }
+    final imageUrl = body['imageUrl'] as String?;
+    if (imageUrl == null || imageUrl.trim().isEmpty) {
+      throw const CampusApiException(
+        'Upload succeeded without a usable image link.',
+      );
+    }
+    return imageUrl.trim();
   }
 
   Future<CampusSupplierProduct> createSupplierProduct(

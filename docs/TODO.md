@@ -18,6 +18,16 @@ CampusKart is an internal K. K. Wagh College marketplace for authorized staff pu
 
 Finish a working Android demo with configured test Clerk/Neon accounts, server-checked staff/supplier/admin access, the main shopping and management flows, focused tests, and a reproducible APK. The owner has now added Razorpay test payments and Android FCM notifications to the college-demo scope. Formal college approvals, production signing, rate limiting and production infrastructure remain follow-up work outside this project target. Keep basic role enforcement and secrets on the server.
 
+## Supplier product image upload (2026-12-21)
+
+- [x] Added `POST /api/v1/supplier/products/image` backed by Neon Object Storage (S3-compatible path-style `PUT` signed with Web Crypto AWS SigV4 — zero extra server packages). Enforces supplier role, organization assignment, JPEG/PNG/WebP MIME + magic-byte validation, 5 MB limit, and server-owned object keys under `products/<supplierId>/`.
+- [x] Added Android gallery/camera photo picker and preview via `image_picker` in Add Product and Edit Product (removed the manual image URL input field), uploading through the authenticated API and disabling Save while uploading. No storage credentials or vendor names appear in Flutter.
+- [x] Verified server typecheck and **58/58** server tests (2 live integrations skipped), Dart formatting, `flutter analyze`, and **15/15** updated supplier Add/Edit/image-field Flutter tests.
+- [x] Verified live Neon Object Storage bucket `campuskart` on branch `br-lucky-shadow-bi7fiq96` (`ap-southeast-1`): added `NEON_STORAGE_BUCKET=campuskart` to ignored `server/.env`, ran live SigV4 `PUT` upload, confirmed unauthenticated public read (`200 image/png`), and cleaned up with `DELETE` (`204`).
+- [x] Uploaded all 11 staging Worker secrets (including `AWS_ENDPOINT_URL_S3`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, and `NEON_STORAGE_BUCKET`) and deployed `campuskart-api-staging` version `3218b653-0639-4f0c-b912-26d7b9719f62`.
+- [x] Updated staff product browsing to a 2-column grid card layout (`StaffProductGridCard`) on Home and Discovery with shared `ProductImage` loading/error/empty handling (also reused in basket thumbnails), uncropped hero preview on Product Details (`BoxFit.contain`), and a tappable dark full-screen pinch-to-zoom viewer (`ProductImageViewerScreen`).
+- [ ] Verify live supplier gallery/camera photo upload and staff grid/full-screen product photos on an Android device.
+
 ## Supplier-led fulfillment (2026-12-21)
 
 - [x] Provisioned a second Clerk demo supplier with a separate active organization in Neon. Verified staging denied pending access, then returned separate inventory and order lists after approval. Supplier 2 could not read Supplier 1's order or history or access admin accounts.

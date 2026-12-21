@@ -9,6 +9,7 @@ import '../../core/widgets/kart_ui.dart';
 import '../auth/sign_in_screen.dart';
 import 'data/supplier_workspace_repository.dart';
 import 'domain/supplier_workflow.dart';
+import 'widgets/supplier_product_image_field.dart';
 
 class SupplierEditProductScreen extends StatefulWidget {
   const SupplierEditProductScreen({
@@ -47,6 +48,7 @@ class _SupplierEditProductScreenState extends State<SupplierEditProductScreen> {
   String? _categoryId;
   bool _loading = true;
   bool _saving = false;
+  bool _uploadingImage = false;
   String? _error;
 
   @override
@@ -124,7 +126,7 @@ class _SupplierEditProductScreenState extends State<SupplierEditProductScreen> {
   }
 
   Future<void> _save() async {
-    if (_saving || _loading || _error != null) return;
+    if (_saving || _uploadingImage || _loading || _error != null) return;
     if (!_formKey.currentState!.validate() || _categoryId == null) return;
     setState(() => _saving = true);
     try {
@@ -260,18 +262,24 @@ class _SupplierEditProductScreenState extends State<SupplierEditProductScreen> {
                   requiredField: false,
                 ),
                 const SizedBox(height: 12),
-                _field(
-                  _imageUrl,
-                  'Approved image URL',
-                  Icons.image_outlined,
-                  requiredField: false,
-                  keyboardType: TextInputType.url,
+                SupplierProductImageField(
+                  imageUrlController: _imageUrl,
+                  enabled: !_saving,
+                  uploadImage: (bytes, contentType) async =>
+                      _repository.uploadProductImage(
+                        await _token(),
+                        bytes: bytes,
+                        contentType: contentType,
+                      ),
+                  onUploadingChanged: (value) {
+                    if (mounted) setState(() => _uploadingImage = value);
+                  },
                 ),
                 const SizedBox(height: 22),
                 SizedBox(
                   height: 52,
                   child: FilledButton.icon(
-                    onPressed: _saving ? null : _save,
+                    onPressed: _saving || _uploadingImage ? null : _save,
                     icon: _saving
                         ? const SizedBox(
                             width: 18,

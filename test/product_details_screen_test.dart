@@ -4,24 +4,27 @@ import 'package:campus_kart/core/auth/campus_api_client.dart';
 import 'package:campus_kart/core/catalog/catalog_product.dart';
 import 'package:campus_kart/features/catalog/data/staff_catalog_repository.dart';
 import 'package:campus_kart/features/catalog/product_details_screen.dart';
+import 'package:campus_kart/features/catalog/widgets/product_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _ProductRepository extends StaffCatalogRepository {
-  _ProductRepository({this.failure});
+  _ProductRepository({this.failure, this.imageUrl});
 
   final Object? failure;
+  final String? imageUrl;
 
   @override
   Future<CampusProduct> product(String sessionToken, String productId) async {
     if (failure != null) throw failure!;
-    return const CampusProduct(
+    return CampusProduct(
       id: 'pen-1',
       name: 'Blue Pen',
       categoryName: 'Stationery',
       priceMinor: 1500,
       unit: 'each',
       stockQuantity: 8,
+      imageUrl: imageUrl,
     );
   }
 }
@@ -96,5 +99,36 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  testWidgets('tapping hero image opens and closes full-screen viewer', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _screen(_ProductRepository(imageUrl: 'https://example.com/blue-pen.png')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.open_in_full_rounded), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.open_in_full_rounded));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ProductImageViewerScreen), findsOneWidget);
+    expect(find.byType(InteractiveViewer), findsOneWidget);
+    expect(find.byTooltip('Close full screen image'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Close full screen image'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ProductImageViewerScreen), findsNothing);
+    expect(find.byType(ProductDetailsScreen), findsOneWidget);
+  });
+
+  testWidgets('product without image hides full-screen action', (tester) async {
+    await tester.pumpWidget(_screen(_ProductRepository()));
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.open_in_full_rounded), findsNothing);
+    expect(find.byType(ProductImageViewerScreen), findsNothing);
   });
 }

@@ -8,6 +8,7 @@ import '../../core/widgets/kart_ui.dart';
 import '../auth/sign_in_screen.dart';
 import 'data/supplier_workspace_repository.dart';
 import 'domain/supplier_workflow.dart';
+import 'widgets/supplier_product_image_field.dart';
 
 class SupplierAddProductScreen extends StatefulWidget {
   const SupplierAddProductScreen({
@@ -38,6 +39,7 @@ class _SupplierAddProductScreenState extends State<SupplierAddProductScreen> {
   String? _categoryId;
   bool _loadingCategories = true;
   bool _saving = false;
+  bool _uploadingImage = false;
   String? _categoryError;
 
   @override
@@ -114,7 +116,12 @@ class _SupplierAddProductScreenState extends State<SupplierAddProductScreen> {
   }
 
   Future<void> _save() async {
-    if (_saving || _loadingCategories || _categoryError != null) return;
+    if (_saving ||
+        _uploadingImage ||
+        _loadingCategories ||
+        _categoryError != null) {
+      return;
+    }
     if (!_formKey.currentState!.validate() || _categoryId == null) return;
     setState(() => _saving = true);
     try {
@@ -247,13 +254,18 @@ class _SupplierAddProductScreenState extends State<SupplierAddProductScreen> {
             requiredField: false,
           ),
           const SizedBox(height: 12),
-          _field(
-            _imageUrlController,
-            'Approved image URL (optional)',
-            'https://...',
-            Icons.image_outlined,
-            requiredField: false,
-            keyboardType: TextInputType.url,
+          SupplierProductImageField(
+            imageUrlController: _imageUrlController,
+            enabled: !_saving,
+            uploadImage: (bytes, contentType) async =>
+                _repository.uploadProductImage(
+                  await _token(),
+                  bytes: bytes,
+                  contentType: contentType,
+                ),
+            onUploadingChanged: (value) {
+              if (mounted) setState(() => _uploadingImage = value);
+            },
           ),
           const SizedBox(height: 18),
           const KartBanner(
@@ -267,6 +279,7 @@ class _SupplierAddProductScreenState extends State<SupplierAddProductScreen> {
             child: FilledButton.icon(
               onPressed:
                   _saving ||
+                      _uploadingImage ||
                       _loadingCategories ||
                       _categoryError != null ||
                       _categoryId == null

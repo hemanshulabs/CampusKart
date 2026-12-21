@@ -8,6 +8,7 @@ import '../../core/widgets/kart_ui.dart';
 import '../auth/sign_in_screen.dart';
 import '../cart/data/staff_cart_repository.dart';
 import 'data/staff_catalog_repository.dart';
+import 'widgets/product_image.dart';
 
 class ProductDetailsScreen extends StatefulWidget {
   const ProductDetailsScreen({
@@ -133,37 +134,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SizedBox(
-            height: 270,
-            width: double.infinity,
-            child: product.imageUrl == null
-                ? ColoredBox(
-                    color: KartColors.subtle,
-                    child: const Center(
-                      child: Icon(
-                        Icons.shopping_basket_outlined,
-                        size: 84,
-                        color: KartColors.muted,
-                        semanticLabel: 'No product image',
-                      ),
-                    ),
-                  )
-                : Image.network(
-                    product.imageUrl!,
-                    fit: BoxFit.cover,
-                    semanticLabel: 'Product image for ${product.name}',
-                    errorBuilder: (context, error, stackTrace) =>
-                        const ColoredBox(
-                          color: KartColors.subtle,
-                          child: Center(
-                            child: Icon(
-                              Icons.broken_image_outlined,
-                              semanticLabel: 'Failed to load product image',
-                            ),
-                          ),
-                        ),
-                  ),
-          ),
+          _buildHeroImage(product),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
             child: Column(
@@ -228,6 +199,59 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildHeroImage(CampusProduct product) {
+    final url = product.imageUrl?.trim();
+    final hasImage = url != null && url.isNotEmpty;
+    final image = SizedBox(
+      height: 300,
+      width: double.infinity,
+      child: ProductImage(
+        imageUrl: url,
+        productName: product.name,
+        fit: BoxFit.contain,
+        iconSize: 72,
+      ),
+    );
+    if (!hasImage) return image;
+
+    return Semantics(
+      button: true,
+      label: 'View full screen image for ${product.name}',
+      child: InkWell(
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => ProductImageViewerScreen(
+              imageUrl: url,
+              productName: product.name,
+            ),
+          ),
+        ),
+        child: Stack(
+          children: [
+            image,
+            Positioned(
+              right: 12,
+              bottom: 12,
+              child: Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: KartColors.ink.withValues(alpha: 0.7),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.open_in_full_rounded,
+                  size: 18,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

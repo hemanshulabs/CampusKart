@@ -5,6 +5,13 @@ import { runtimeValue } from '../../types.js';
 import { requireActiveCampusAccount } from '../auth/account.middleware.js';
 import { requireClerkSession } from '../auth/clerk.middleware.js';
 import { requireCampusRole } from '../auth/authorization.middleware.js';
+import {
+  MAX_PRODUCT_IMAGE_BYTES,
+  matchesImageMagicBytes,
+  neonStorageConfig,
+  normalizeImageContentType,
+  uploadProductImageToNeon,
+} from './object_storage.js';
 import { validateSupplierProductInput, type SupplierProductInput } from './product.validation.js';
 
 const productRoutes = new Hono<AppEnv>();
@@ -76,6 +83,52 @@ productRoutes.get('/', async (context) => {
     [currentSupplierId],
   );
   return context.json({ products: result.rows.map(productResponse) });
+});
+
+productRoutes.post('/image', async (context) => {
+  const currentSupplierId = supplierId(context);
+  if (!currentSupplierId) {
+    return context.json({ error: 'Supplier organization is not configured' }, 403);
+  }
+  const storageConfig = neonStorageConfig(context.env);
+  if (!storageConfig) {
+    return context.json({ error: 'Product image storage is not configured' }, 503);
+  }
+
+  const contentType = normalizeImageContentType(context.req.header('content-type'));
+  if (!contentType) {
+    return context.json({ error: 'Upload a JPEG, PNG, or WebP image.' }, 400);
+  }
+
+  const declaredLength = Number(context.req.header('content-length') ?? '0');
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_PRODUCT_IMAGE_BYTES) {
+    return context.json({ error: 'Image must be 5 MB or smaller.' }, 413);
+  }
+
+  const buffer = await context.req.arrayBuffer();
+  const bytes = new Uint8Array(buffer);
+  if (bytes.byteLength === 0) {
+    return context.json({ error: 'Image file is empty.' }, 400);
+  }
+  if (bytes.byteLength > MAX_PRODUCT_IMAGE_BYTES) {
+    return context.json({ error: 'Image must be 5 MB or smaller.' }, 413);
+  }
+  if (!matchesImageMagicBytes(bytes, contentType)) {
+    return context.json({ error: 'File contents do not match the declared image type.' }, 400);
+  }
+
+  try {
+    const uploaded = await uploadProductImageToNeon({
+      config: storageConfig,
+      supplierId: currentSupplierId,
+      contentType,
+      bytes,
+    });
+    return context.json(uploaded, 201);
+  } catch (error) {
+    console.error('Product image upload failed', error);
+    return context.json({ error: 'Unable to store product image right now.' }, 502);
+  }
 });
 
 productRoutes.post('/', async (context) => {

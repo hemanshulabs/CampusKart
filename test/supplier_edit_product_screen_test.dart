@@ -90,14 +90,12 @@ void main() {
         'Blue ink pen',
       );
       await tester.scrollUntilVisible(
-        _field('Approved image URL'),
+        find.text('Change photo'),
         150,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(
-        tester.widget<TextField>(_field('Approved image URL')).controller!.text,
-        'https://example.test/pen.png',
-      );
+      expect(find.text('Change photo'), findsOneWidget);
+      expect(_field('Approved image URL'), findsNothing);
     },
   );
 

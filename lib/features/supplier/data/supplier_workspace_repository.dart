@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../../../core/auth/campus_account.dart';
 import '../../../core/auth/campus_api_client.dart';
 import '../../../core/catalog/catalog_category.dart';
@@ -54,6 +56,16 @@ class SupplierWorkspaceRepository {
 
   Future<List<CampusSupplierProduct>> products(String sessionToken) =>
       _apiClient.getSupplierProducts(sessionToken);
+
+  Future<String> uploadProductImage(
+    String sessionToken, {
+    required Uint8List bytes,
+    required String contentType,
+  }) => _apiClient.uploadSupplierProductImage(
+    sessionToken,
+    bytes: bytes,
+    contentType: contentType,
+  );
 
   Future<CampusSupplierProduct> createProduct(
     String sessionToken,

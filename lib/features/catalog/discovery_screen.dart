@@ -11,6 +11,7 @@ import 'data/staff_catalog_repository.dart';
 import 'domain/catalog_category_selection.dart';
 import 'domain/catalog_sort.dart';
 import 'product_details_screen.dart';
+import 'widgets/product_image.dart';
 
 class DiscoveryScreen extends StatefulWidget {
   const DiscoveryScreen({
@@ -178,11 +179,20 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                     crossAxisCount: 2,
                     crossAxisSpacing: 12,
                     mainAxisSpacing: 12,
-                    childAspectRatio: .72,
+                    childAspectRatio: 0.72,
                   ),
                   itemCount: _sortedProducts.length,
-                  itemBuilder: (context, index) =>
-                      _ProductCard(product: _sortedProducts[index]),
+                  itemBuilder: (context, index) => StaffProductGridCard(
+                    product: _sortedProducts[index],
+                    showStockCount: true,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => ProductDetailsScreen(
+                          productId: _sortedProducts[index].id,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ),
               SliverToBoxAdapter(child: _buildLoadMore()),
@@ -393,121 +403,4 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
           }
         : null,
   );
-}
-
-class _ProductCard extends StatelessWidget {
-  const _ProductCard({required this.product});
-
-  final CampusProduct product;
-
-  @override
-  Widget build(BuildContext context) {
-    final inStock = product.stockQuantity > 0;
-    return KartCard(
-      padding: const EdgeInsets.all(10),
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => ProductDetailsScreen(productId: product.id),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Container(
-                  clipBehavior: Clip.antiAlias,
-                  decoration: BoxDecoration(
-                    color: KartColors.subtle,
-                    borderRadius: BorderRadius.circular(KartRadii.md),
-                  ),
-                  child: product.imageUrl == null
-                      ? const Center(
-                          child: Icon(
-                            Icons.shopping_basket_outlined,
-                            size: 40,
-                            color: KartColors.muted,
-                            semanticLabel: 'No product image',
-                          ),
-                        )
-                      : Image.network(
-                          product.imageUrl!,
-                          fit: BoxFit.cover,
-                          semanticLabel: 'Product image for ${product.name}',
-                          errorBuilder: (context, error, stackTrace) =>
-                              const Center(
-                                child: Icon(
-                                  Icons.broken_image_outlined,
-                                  semanticLabel: 'Failed to load product image',
-                                ),
-                              ),
-                        ),
-                ),
-                if (!inStock)
-                  Positioned(
-                    left: 6,
-                    bottom: 6,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: KartColors.ink.withValues(alpha: 0.85),
-                        borderRadius: BorderRadius.circular(KartRadii.pill),
-                      ),
-                      child: const Text(
-                        'Out of stock',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            product.name,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontWeight: FontWeight.w700,
-              fontSize: 13.5,
-              height: 1.25,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '${product.formattedPrice} / ${product.unit}',
-            style: const TextStyle(
-              color: KartColors.ink,
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
-              fontFeatures: [FontFeature.tabularFigures()],
-            ),
-          ),
-          const SizedBox(height: 3),
-          Semantics(
-            label: inStock
-                ? 'Stock status: ${product.stockQuantity} available'
-                : 'Stock status: Out of stock',
-            child: Text(
-              inStock ? '${product.stockQuantity} available' : 'Out of stock',
-              style: TextStyle(
-                color: inStock ? KartColors.success : KartColors.danger,
-                fontSize: 11.5,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }

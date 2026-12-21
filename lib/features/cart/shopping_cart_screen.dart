@@ -5,6 +5,7 @@ import '../../core/cart/campus_cart.dart';
 import '../../core/config/app_theme.dart';
 import '../../core/widgets/kart_ui.dart';
 import '../auth/sign_in_screen.dart';
+import '../catalog/widgets/product_image.dart';
 import 'data/staff_cart_repository.dart';
 import 'checkout_screen.dart';
 
@@ -200,23 +201,12 @@ class _ShoppingCartScreenState extends State<ShoppingCartScreen> {
             color: KartColors.subtle,
             borderRadius: BorderRadius.circular(KartRadii.md),
           ),
-          child: item.imageUrl == null
-              ? const Icon(
-                  Icons.shopping_basket_outlined,
-                  color: KartColors.muted,
-                  semanticLabel: 'No product image',
-                )
-              : Image.network(
-                  item.imageUrl!,
-                  fit: BoxFit.cover,
-                  semanticLabel: 'Product image for ${item.name}',
-                  errorBuilder: (context, error, stackTrace) => const Center(
-                    child: Icon(
-                      Icons.broken_image_outlined,
-                      semanticLabel: 'Failed to load product image',
-                    ),
-                  ),
-                ),
+          child: ProductImage(
+            imageUrl: item.imageUrl,
+            productName: item.name,
+            fit: BoxFit.cover,
+            iconSize: 28,
+          ),
         ),
         const SizedBox(width: 12),
         Expanded(

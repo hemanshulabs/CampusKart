@@ -3,6 +3,7 @@ import 'package:campus_kart/core/catalog/catalog_product.dart';
 import 'package:campus_kart/features/catalog/data/staff_catalog_repository.dart';
 import 'package:campus_kart/features/catalog/product_category_listing_screen.dart';
 import 'package:campus_kart/features/catalog/product_search_results_screen.dart';
+import 'package:campus_kart/features/catalog/widgets/product_image.dart';
 import 'package:campus_kart/features/home/home_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -88,6 +89,8 @@ void main() {
       expect(repository.lastToken, 'staff-token');
       expect(find.text('Stationery'), findsOneWidget);
       expect(find.byIcon(Icons.menu_book_outlined), findsOneWidget);
+      expect(find.byType(SliverGrid), findsOneWidget);
+      expect(find.byType(StaffProductGridCard), findsOneWidget);
       expect(find.text('Deals'), findsNothing);
       expect(find.text('Free Delivery'), findsNothing);
 
