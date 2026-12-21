@@ -140,59 +140,90 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  product.categoryName.toUpperCase(),
-                  style: const TextStyle(
-                    color: KartColors.primary,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.9,
-                  ),
+                KartStatusBadge(
+                  label: product.categoryName,
+                  tone: KartTone.brand,
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 Text(
                   product.name,
                   style: const TextStyle(
                     fontSize: 26,
                     height: 1.12,
                     fontWeight: FontWeight.w800,
-                    letterSpacing: -0.6,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  '${product.formattedPrice} / ${product.unit}',
-                  style: const TextStyle(
+                    letterSpacing: -0.65,
                     color: KartColors.ink,
-                    fontSize: 21,
-                    fontWeight: FontWeight.w800,
-                    fontFeatures: [FontFeature.tabularFigures()],
                   ),
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 10),
+                Text.rich(
+                  TextSpan(
+                    text: product.formattedPrice,
+                    style: const TextStyle(
+                      color: KartColors.primaryDark,
+                      fontSize: 23,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.35,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                    children: [
+                      TextSpan(
+                        text: ' / ${product.unit}',
+                        style: const TextStyle(
+                          color: KartColors.muted,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Semantics(
+                  label: inStock
+                      ? 'Stock status: ${product.stockQuantity} available for campus pickup'
+                      : 'Stock status: Currently out of stock',
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: inStock
+                              ? KartColors.success
+                              : KartColors.danger,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 7),
+                      Text(
+                        inStock
+                            ? '${product.stockQuantity} available for campus pickup'
+                            : 'Currently out of stock',
+                        style: TextStyle(
+                          color: inStock
+                              ? KartColors.success
+                              : KartColors.danger,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 18),
+                  child: Divider(height: 1, thickness: 0.75),
+                ),
                 Text(
                   product.description?.trim().isNotEmpty == true
                       ? product.description!
                       : 'No additional description has been provided for this product.',
                   style: const TextStyle(
-                    color: KartColors.muted,
-                    fontSize: 14,
+                    color: KartColors.inkSoft,
+                    fontSize: 14.5,
                     height: 1.55,
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Semantics(
-                  label: inStock
-                      ? 'Stock status: ${product.stockQuantity} available for campus pickup'
-                      : 'Stock status: Currently out of stock',
-                  child: KartBanner(
-                    tone: inStock ? KartTone.success : KartTone.danger,
-                    icon: inStock
-                        ? Icons.check_circle_outline_rounded
-                        : Icons.remove_circle_outline_rounded,
-                    message: inStock
-                        ? '${product.stockQuantity} available for campus pickup'
-                        : 'Currently out of stock',
                   ),
                 ),
               ],
@@ -206,14 +237,21 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   Widget _buildHeroImage(CampusProduct product) {
     final url = product.imageUrl?.trim();
     final hasImage = url != null && url.isNotEmpty;
-    final image = SizedBox(
-      height: 300,
+    final image = Container(
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      height: (MediaQuery.sizeOf(context).height * .34).clamp(210.0, 340.0),
       width: double.infinity,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: KartColors.surface,
+        borderRadius: BorderRadius.circular(14),
+      ),
       child: ProductImage(
         imageUrl: url,
         productName: product.name,
         fit: BoxFit.contain,
-        iconSize: 72,
+        iconSize: 64,
+        placeholderColor: KartColors.surface,
       ),
     );
     if (!hasImage) return image;
@@ -222,6 +260,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
       button: true,
       label: 'View full screen image for ${product.name}',
       child: InkWell(
+        borderRadius: BorderRadius.circular(14),
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => ProductImageViewerScreen(
@@ -234,13 +273,13 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
           children: [
             image,
             Positioned(
-              right: 12,
+              right: 28,
               bottom: 12,
               child: Container(
-                width: 36,
-                height: 36,
+                width: 38,
+                height: 38,
                 decoration: BoxDecoration(
-                  color: KartColors.ink.withValues(alpha: 0.7),
+                  color: KartColors.ink.withValues(alpha: 0.72),
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
@@ -271,8 +310,11 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
           const SizedBox(width: 12),
           Expanded(
             child: SizedBox(
-              height: 48,
+              height: 50,
               child: FilledButton(
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                ),
                 onPressed: inStock && !_adding ? _addToCart : null,
                 child: _adding
                     ? const SizedBox(

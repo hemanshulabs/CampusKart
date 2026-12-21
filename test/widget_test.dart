@@ -51,9 +51,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1600));
     await tester.pumpAndSettle();
 
-    expect(find.text('Get started'), findsOneWidget);
+    expect(find.text('Sign in'), findsOneWidget);
     expect(
-      find.text('Private access • Staff and approved suppliers'),
+      find.text('Access is limited to approved accounts.'),
       findsOneWidget,
     );
   });
@@ -65,14 +65,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1600));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Get started'));
-    await tester.pumpAndSettle();
-    expect(find.text('Choose how to sign in'), findsOneWidget);
-    expect(find.text('Continue to sign in'), findsOneWidget);
-    expect(find.text('Continue as supplier'), findsOneWidget);
-    expect(find.text('Continue as administrator'), findsOneWidget);
+    expect(find.text('Choose your workspace to continue.'), findsOneWidget);
+    expect(find.text('Staff'), findsOneWidget);
+    expect(find.text('Supplier'), findsOneWidget);
+    expect(find.text('Administrator'), findsOneWidget);
 
-    await tester.tap(find.text('Continue to sign in'));
+    await tester.tap(find.text('Staff'));
     await tester.pumpAndSettle();
     expect(find.text('CampusKart sign in'), findsOneWidget);
     expect(find.bySemanticsLabel('College email'), findsOneWidget);
@@ -142,9 +140,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1600));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Get started'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Continue as administrator'));
+    await tester.tap(find.text('Administrator'));
     await tester.pumpAndSettle();
 
     expect(find.byType(AdminSignInScreen), findsOneWidget);

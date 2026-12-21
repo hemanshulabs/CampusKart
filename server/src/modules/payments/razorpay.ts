@@ -26,14 +26,26 @@ export async function razorpayRequest<T>(env: RuntimeBindings | undefined, path:
   let response: Response;
   try {
     response = await request(`https://api.razorpay.com/v1/${path}`, {
-      redirect: 'error',
+      // 'manual' avoids leaking Basic auth to redirect targets and works on
+      // Cloudflare Workers compatibility dates before fetch_redirect_error.
+      redirect: 'manual',
       method: body === undefined ? 'GET' : 'POST',
       headers: { Authorization: `Basic ${btoa(`${keyId}:${secret}`)}`, 'Content-Type': 'application/json' },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       signal: AbortSignal.timeout(15000),
     });
-  } catch { throw new PaymentError('Payment provider is unavailable. Check payment status before retrying.'); }
-  if (!response.ok) throw new PaymentError('Payment provider could not confirm this request. Please retry later.');
+  } catch (error) {
+    console.error(
+      'Razorpay request failed:',
+      error instanceof Error ? error.name : 'unknown',
+      error instanceof Error ? error.message : '',
+    );
+    throw new PaymentError('Payment provider is unavailable. Check payment status before retrying.');
+  }
+  if (!response.ok) {
+    console.error('Razorpay request returned HTTP', response.status, 'for', path);
+    throw new PaymentError('Payment provider could not confirm this request. Please retry later.');
+  }
   const data = await response.json().catch(() => null);
   if (!data || typeof data !== 'object') throw new PaymentError('Invalid response from payment provider.');
   return data as T;

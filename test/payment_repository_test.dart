@@ -62,11 +62,14 @@ void main() {
   );
 
   test(
-    'unsupported checkout currency or fractional minor amount is rejected',
+    'unsupported checkout currency, live key, or fractional minor amount is rejected',
     () {
       for (final change in [
         {'currency': 'USD'},
         {'amountMinor': 100.5},
+        {'amountMinor': 99},
+        {'keyId': 'rzp_live_notallowed'},
+        {'providerOrderId': 'invalid'},
       ]) {
         expect(
           () => PaymentCheckout.fromJson({
@@ -79,6 +82,29 @@ void main() {
           throwsA(isA<CampusApiException>()),
         );
       }
+    },
+  );
+
+  test(
+    'providerConfigured defaults to onlineEnabled and preserves explicit true',
+    () {
+      final legacy = OrderPayment.fromJson({
+        'method': 'razorpay',
+        'status': 'paid',
+        'onlineEnabled': false,
+        'totalMinor': 12500,
+      });
+      expect(legacy.providerConfigured, isFalse);
+
+      final modern = OrderPayment.fromJson({
+        'method': 'razorpay',
+        'status': 'paid',
+        'onlineEnabled': false,
+        'providerConfigured': true,
+        'totalMinor': 12500,
+      });
+      expect(modern.onlineEnabled, isFalse);
+      expect(modern.providerConfigured, isTrue);
     },
   );
 

@@ -313,21 +313,11 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  order.orderReference,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15.5,
-                    letterSpacing: -0.2,
-                  ),
-                ),
-              ),
-              _statusChip(order.status),
-            ],
+          KartOrderHeading(
+            reference: order.orderReference,
+            status: _statusChip(order.status),
           ),
+          const SizedBox(height: 4),
           const SizedBox(height: 6),
           Text(
             'Pickup: ${order.pickupLocation} • ${order.pickupSchedule}',
@@ -350,41 +340,66 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen>
                 style: const TextStyle(fontSize: 12, color: KartColors.muted),
               ),
           ],
-          if (order.status == 'placed')
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                onPressed: _advancingOrderId == null
-                    ? () => _advance(order, reject: true)
-                    : null,
-                style: TextButton.styleFrom(
-                  foregroundColor: KartColors.danger,
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                ),
-                child: const Text('Reject order'),
-              ),
-            ),
           if (next != null) ...[
-            const SizedBox(height: 10),
-            SizedBox(
-              width: double.infinity,
-              height: 42,
-              child: FilledButton(
-                onPressed: _advancingOrderId != null
-                    ? null
-                    : () => _advance(order),
-                child: _advancingOrderId == order.id
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                          semanticsLabel: 'Advancing order status',
+            const Divider(height: 28),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final stack =
+                    constraints.maxWidth < 300 ||
+                    MediaQuery.textScalerOf(context).scale(15) > 17;
+                final actions = <Widget>[
+                  if (order.status == 'placed')
+                    OutlinedButton(
+                      onPressed: _advancingOrderId == null
+                          ? () => _advance(order, reject: true)
+                          : null,
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 13,
                         ),
-                      )
-                    : Text(supplierAction(next, next)),
-              ),
+                      ),
+                      child: const Text('Reject order'),
+                    ),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 13,
+                      ),
+                    ),
+                    onPressed: _advancingOrderId != null
+                        ? null
+                        : () => _advance(order),
+                    child: _advancingOrderId == order.id
+                        ? const SizedBox.square(
+                            dimension: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                              semanticsLabel: 'Advancing order status',
+                            ),
+                          )
+                        : Text(
+                            supplierAction(next, next),
+                            textAlign: TextAlign.center,
+                          ),
+                  ),
+                ];
+                if (stack) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 10,
+                    children: actions,
+                  );
+                }
+                return Row(
+                  spacing: 10,
+                  children: [
+                    for (final action in actions) Expanded(child: action),
+                  ],
+                );
+              },
             ),
           ],
         ],

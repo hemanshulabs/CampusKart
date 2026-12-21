@@ -42,13 +42,17 @@ class _AuthenticatedSessionGateState extends State<AuthenticatedSessionGate> {
       if (auth == null) {
         throw StateError('Authentication is not ready. Please retry.');
       }
-      final token = await auth.sessionToken().timeout(
-        const Duration(seconds: 10),
-      );
-      if (!mounted) return;
-      final account = await _repository
-          .current(token.jwt)
-          .timeout(const Duration(seconds: 10));
+      final owner = auth.user?.id;
+      final account = await _repository.restore(() async {
+        if (!mounted || auth.user?.id != owner) {
+          throw const CampusApiException('Session changed.', statusCode: 401);
+        }
+        final token = await auth.sessionToken();
+        if (!mounted || auth.user?.id != owner) {
+          throw const CampusApiException('Session changed.', statusCode: 401);
+        }
+        return token.jwt;
+      });
       if (!mounted) return;
       if (auth.user?.id != account.clerkUserId || account.status != 'active') {
         throw const CampusApiException(

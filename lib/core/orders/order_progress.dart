@@ -71,18 +71,21 @@ class OrderProgress extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       if (order.portions.length > 1)
-        const Text(
-          'Supplier progress',
-          style: TextStyle(fontWeight: FontWeight.bold),
+        const Padding(
+          padding: EdgeInsets.only(bottom: 2),
+          child: Text(
+            'Supplier progress',
+            style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800),
+          ),
         ),
       for (final part in order.portions)
         Container(
           width: double.infinity,
           margin: const EdgeInsets.only(top: 10),
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(12),
+            color: const Color(0xFFF1F1F3),
+            borderRadius: BorderRadius.circular(14),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -90,6 +93,7 @@ class OrderProgress extends StatelessWidget {
               Text(
                 '${part.name}  /  ${part.status == 'placed' ? 'Awaiting acceptance' : part.status[0].toUpperCase() + part.status.substring(1)}',
                 style: TextStyle(
+                  fontSize: 13.5,
                   fontWeight: FontWeight.w700,
                   color: part.excluded
                       ? Theme.of(context).colorScheme.error
@@ -97,9 +101,13 @@ class OrderProgress extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 4),
-              Text(part.items),
               Text(
-                '${part.amount}  \u00b7  ${part.excluded
+                part.items,
+                style: const TextStyle(fontSize: 13, height: 1.35),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${part.amount}  ·  ${part.excluded
                     ? 'Removed from order'
                     : part.collected > 0
                     ? 'Collected at pickup'
@@ -108,14 +116,33 @@ class OrderProgress extends StatelessWidget {
                     : order.paymentMethod == 'pay_at_pickup'
                     ? 'Pay at pickup'
                     : 'Online payment pending'}',
-              ),
-              if (part.reason != null) Text('Reason: ${part.reason}'),
-              if (showActor)
-                Text(
-                  '${part.actorRole ?? "Staff"}  \u00b7  ${MaterialLocalizations.of(context).formatShortDate(part.updated)} ${TimeOfDay.fromDateTime(part.updated).format(context)}',
-                  style: Theme.of(context).textTheme.bodySmall,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
-              if (overrideAction != null) overrideAction!(part),
+              ),
+              if (part.reason != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    'Reason: ${part.reason}',
+                    style: const TextStyle(fontSize: 12.5),
+                  ),
+                ),
+              if (showActor)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    '${part.actorRole ?? "Staff"}  ·  ${MaterialLocalizations.of(context).formatShortDate(part.updated)} ${TimeOfDay.fromDateTime(part.updated).format(context)}',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+              if (overrideAction != null) ...[
+                const SizedBox(height: 8),
+                overrideAction!(part),
+              ],
             ],
           ),
         ),

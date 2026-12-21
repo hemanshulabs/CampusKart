@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/catalog/catalog_product.dart';
+import '../../../core/catalog/catalog_category_icon.dart';
 import '../../../core/config/app_theme.dart';
-import '../../../core/widgets/kart_ui.dart';
 
 /// Displays a product photo with graceful loading, missing, and error states.
 class ProductImage extends StatelessWidget {
@@ -133,7 +133,27 @@ class ProductImageViewerScreen extends StatelessWidget {
   }
 }
 
-/// Flat, edge-to-edge 2-column grid card shared by Staff Home and Catalog.
+/// Both grids use 16 logical pixels of horizontal inset per side.
+SliverGridDelegate productGridLayout(BuildContext context) {
+  final width = MediaQuery.sizeOf(context).width - 32;
+  final scaler = MediaQuery.textScalerOf(context);
+  final columns = ((width + 12) / (scaler.scale(14) > 21 ? 245 : 154))
+      .floor()
+      .clamp(1, 5);
+  final cell = (width - 12 * (columns - 1)) / columns;
+  return SliverGridDelegateWithFixedCrossAxisCount(
+    crossAxisCount: columns,
+    mainAxisSpacing: 14,
+    crossAxisSpacing: 12,
+    mainAxisExtent:
+        cell * .78 +
+        45 +
+        scaler.scale(15) * 2.5 +
+        scaler.scale(17) * 1.5 +
+        scaler.scale(12) * 1.5,
+  );
+}
+
 class StaffProductGridCard extends StatelessWidget {
   const StaffProductGridCard({
     super.key,
@@ -153,68 +173,147 @@ class StaffProductGridCard extends StatelessWidget {
         ? (showStockCount ? '${product.stockQuantity} available' : 'In stock')
         : 'Out of stock';
 
-    return KartCard(
-      padding: EdgeInsets.zero,
-      radius: KartRadii.lg,
-      onTap: onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: ProductImage(
-              imageUrl: product.imageUrl,
-              productName: product.name,
-              fit: BoxFit.cover,
-              iconSize: 38,
+    return Material(
+      color: KartColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: KartColors.line),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(9),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(9),
+                  child: (product.imageUrl ?? '').trim().isEmpty
+                      ? Semantics(
+                          label: 'No product image',
+                          excludeSemantics: true,
+                          child: ColoredBox(
+                            color: KartColors.subtle,
+                            child: Center(
+                              child: catalogCategoryIconView(
+                                product.categoryName,
+                                size: 34,
+                                color: KartColors.muted,
+                              ),
+                            ),
+                          ),
+                        )
+                      : ProductImage(
+                          imageUrl: product.imageUrl,
+                          productName: product.name,
+                          fit: BoxFit.contain,
+                          placeholderColor: KartColors.surface,
+                        ),
+                ),
+              ),
             ),
-          ),
-          const Divider(height: 1),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(11, 10, 11, 11),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  product.name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 13.5,
-                    height: 1.22,
-                    color: KartColors.ink,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '${product.formattedPrice} / ${product.unit}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: KartColors.ink,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                    fontFeatures: [FontFeature.tabularFigures()],
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Semantics(
-                  label: 'Stock status: $stockLabel',
-                  child: Text(
-                    stockLabel,
-                    maxLines: 1,
+            const Divider(height: 1),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    product.name,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: inStock ? KartColors.success : KartColors.danger,
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      height: 1.22,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -.3,
+                      color: KartColors.ink,
                     ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 5),
+                  Row(
+                    children: [
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: inStock
+                              ? KartColors.success
+                              : KartColors.danger,
+                        ),
+                        child: const SizedBox.square(dimension: 6),
+                      ),
+                      const SizedBox(width: 5),
+                      Expanded(
+                        child: Text(
+                          stockLabel,
+                          semanticsLabel: 'Stock status: $stockLabel',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            height: 1.25,
+                            fontWeight: FontWeight.w500,
+                            color: inStock
+                                ? KartColors.success
+                                : KartColors.danger,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text.rich(
+                          TextSpan(
+                            text: product.formattedPrice,
+                            style: const TextStyle(
+                              color: KartColors.ink,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -.35,
+                              fontFeatures: [FontFeature.tabularFigures()],
+                            ),
+                            children: [
+                              TextSpan(
+                                text: ' / ${product.unit}',
+                                style: const TextStyle(
+                                  color: KartColors.muted,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w400,
+                                ),
+                              ),
+                            ],
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      const DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: KartColors.primarySoft,
+                          borderRadius: BorderRadius.all(Radius.circular(8)),
+                        ),
+                        child: Padding(
+                          padding: EdgeInsets.all(6),
+                          child: Icon(
+                            Icons.arrow_forward_rounded,
+                            size: 16,
+                            color: KartColors.primaryDark,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

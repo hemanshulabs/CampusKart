@@ -140,11 +140,11 @@ class OrderConfirmationScreen extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Container(
-        width: 36,
-        height: 36,
-        decoration: BoxDecoration(
+        width: 38,
+        height: 38,
+        decoration: const BoxDecoration(
           color: KartColors.surface,
-          borderRadius: BorderRadius.circular(KartRadii.sm),
+          shape: BoxShape.circle,
         ),
         child: Icon(icon, color: KartColors.ink, size: 18),
       ),

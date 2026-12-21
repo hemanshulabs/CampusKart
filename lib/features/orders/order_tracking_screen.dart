@@ -144,15 +144,27 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        'Order #${_order.orderReference}',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13,
-                          color: KartColors.muted,
-                        ),
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.receipt_long_outlined,
+                            size: 19,
+                            color: KartColors.primaryDark,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Order #${_order.orderReference}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 14,
+                                color: KartColors.inkSoft,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 12),
                       Text(
                         _statusTitle(_order.status),
                         style: const TextStyle(
@@ -212,44 +224,62 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen>
                 ),
                 if (_order.canCancel) ...[
                   const SizedBox(height: 16),
-                  OutlinedButton.icon(
-                    onPressed: _refreshing ? null : _cancelOrder,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: KartColors.danger,
-                      side: const BorderSide(color: KartColors.danger),
+                  SizedBox(
+                    height: 48,
+                    child: OutlinedButton.icon(
+                      onPressed: _refreshing ? null : _cancelOrder,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: KartColors.danger,
+                        side: BorderSide(
+                          color: KartColors.danger.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      icon: const Icon(Icons.close_rounded, size: 18),
+                      label: const Text('Cancel order'),
                     ),
-                    icon: const Icon(Icons.close_rounded, size: 18),
-                    label: const Text('Cancel order'),
                   ),
                 ],
                 const SizedBox(height: 12),
                 KartCard(
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
                   onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute(
                       builder: (_) => HelpSupportScreen(initialOrder: _order),
                     ),
                   ),
-                  child: const Row(
+                  child: Row(
                     children: [
-                      Icon(
-                        Icons.support_agent_rounded,
-                        size: 20,
-                        color: KartColors.inkSoft,
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: const BoxDecoration(
+                          color: KartColors.subtle,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.support_agent_rounded,
+                          size: 20,
+                          color: KartColors.ink,
+                        ),
                       ),
-                      SizedBox(width: 12),
-                      Expanded(
+                      const SizedBox(width: 12),
+                      const Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
                               'Need help with this order?',
                               style: TextStyle(
-                                fontSize: 13.5,
+                                fontSize: 14,
                                 fontWeight: FontWeight.w700,
+                                color: KartColors.ink,
                               ),
                             ),
+                            SizedBox(height: 1),
                             Text(
                               'Report a missing or wrong item',
                               style: TextStyle(
@@ -260,9 +290,9 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen>
                           ],
                         ),
                       ),
-                      Icon(
+                      const Icon(
                         Icons.chevron_right_rounded,
-                        size: 18,
+                        size: 20,
                         color: KartColors.muted,
                       ),
                     ],

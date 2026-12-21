@@ -183,86 +183,131 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
     );
   }
 
-  Widget _buildOrderCard(CampusOrder order) => KartCard(
-    padding: const EdgeInsets.all(16),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Expanded(
-              child: Text(
-                order.orderReference,
-                style: const TextStyle(
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.2,
-                ),
-              ),
-            ),
-            KartStatusBadge(
+  Widget _buildOrderCard(CampusOrder order) {
+    final active = !{
+      'completed',
+      'cancelled',
+      'rejected',
+    }.contains(order.status);
+    return KartCard(
+      padding: const EdgeInsets.all(16),
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => OrderDetailsScreen(order: order)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          KartOrderHeading(
+            reference: order.orderReference,
+            status: KartStatusBadge(
               label: _label(order.status),
               semanticLabel: 'Order status: ${_label(order.status)}',
               tone: _tone(order.status),
             ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Text(
-          '${order.pickupLocation} • ${order.formattedTotal}',
-          style: const TextStyle(
-            fontWeight: FontWeight.w600,
-            fontSize: 13.5,
-            color: KartColors.ink,
           ),
-        ),
-        const SizedBox(height: 3),
-        Text(
-          _formatDate(order.createdAt),
-          style: const TextStyle(fontSize: 12, color: KartColors.muted),
-        ),
-        const SizedBox(height: 14),
-        Row(
-          children: [
-            Expanded(
-              child: SizedBox(
-                height: 40,
-                child: OutlinedButton(
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => OrderDetailsScreen(order: order),
+          const SizedBox(height: 4),
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      order.pickupLocation,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: KartColors.inkSoft,
+                      ),
                     ),
-                  ),
-                  child: const Text('View details'),
+                    const SizedBox(height: 2),
+                    Text(
+                      _formatDate(order.createdAt),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: KartColors.muted,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: SizedBox(
-                height: 40,
-                child: FilledButton.tonal(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: KartColors.subtle,
-                    foregroundColor: KartColors.ink,
-                  ),
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => OrderTrackingScreen(order: order),
-                    ),
-                  ),
-                  child: const Text('Track'),
+              Text(
+                order.formattedTotal,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.3,
+                  color: KartColors.ink,
+                  fontFeatures: [FontFeature.tabularFigures()],
                 ),
               ),
-            ),
-          ],
-        ),
-      ],
-    ),
-  );
+            ],
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Divider(height: 1, thickness: 0.75),
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: const [
+                    Text(
+                      'View details',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: KartColors.inkSoft,
+                      ),
+                    ),
+                    SizedBox(width: 2),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 17,
+                      color: KartColors.muted,
+                    ),
+                  ],
+                ),
+              ),
+              if (active)
+                SizedBox(
+                  height: 48,
+                  child: FilledButton.tonal(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: KartColors.primarySoft,
+                      foregroundColor: KartColors.primaryDark,
+                      minimumSize: const Size(0, 36),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      textStyle: const TextStyle(
+                        fontFamily: 'CampusSans',
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => OrderTrackingScreen(order: order),
+                      ),
+                    ),
+                    child: const Text('Track'),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 
   KartTone _tone(String status) => switch (status) {
     'completed' || 'ready' => KartTone.success,

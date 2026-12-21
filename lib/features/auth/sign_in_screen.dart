@@ -309,14 +309,9 @@ class _SignInScreenState extends State<SignInScreen> {
               ),
               const SizedBox(height: 22),
               SizedBox(
-                height: 50,
+                height: 52,
                 child: FilledButton(
                   onPressed: _isLoading ? null : _handleSignIn,
-                  style: FilledButton.styleFrom(
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
                   child: _isLoading
                       ? const SizedBox(
                           width: 22,
@@ -373,13 +368,6 @@ class _SignInScreenState extends State<SignInScreen> {
                   ).pushNamed(AccessInformationScreen.routeName),
                   child: const Text('Need access or having trouble?'),
                 ),
-              ),
-              const SizedBox(height: 20),
-              const KartBanner(
-                tone: KartTone.neutral,
-                icon: Icons.verified_user_outlined,
-                message:
-                    'Protected sign-in for authorized K. K. Wagh College accounts.',
               ),
             ],
           ),

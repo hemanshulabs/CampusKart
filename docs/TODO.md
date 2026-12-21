@@ -12,7 +12,27 @@ CampusKart is an internal K. K. Wagh College marketplace for authorized staff pu
 
 ## College project completion target
 
-- [ ] **Razorpay Test Mode — pending PAN card.** The integration code is in place. Account setup and live test transactions are on hold until the PAN card is available. Use pay at pickup for the college demo in the meantime.
+- [x] **Phase 7 — Final APK, documentation, and demo preparation (2026-12-21).** Verified `dart format` (141 files, 0 changes), `flutter analyze` (0 issues), **256/256** Flutter tests, server `typecheck`, **60/60** server tests (2 live DB integration tests skipped), both Wrangler dry runs (`staging` and `production`, `748.65 KiB / gzip 167.50 KiB`), and live staging probes (`/health` `200`, `/health/ready` `200 neon`, anonymous `/me` `401`, unsigned `/webhooks/razorpay` `400`). Updated stale default staging URL in `tool/build_release.ps1` to `https://campuskart-api-staging.campuskart-api.workers.dev/api/v1`. Verified the fresh staging debug APK (`build/app/outputs/flutter-apk/app-debug.apk`, built `2026-12-21 23:23:38`, `192,978,779` bytes, SHA-256 `94EBB0519A97A9CB8BB47F73CFDC338E0A7B82A32B29E82D6C8552B312EB850C`, `apksigner` `CN=Android Debug` cert digest `e1427bceb96ce2d98da43d99ecf51bdb2c461cc21cd25646f157b691e084d1e1`; kernel scan confirmed staging URL present, old `campuskart7` URL absent, 1 public `pk_test_` key, 0 real Razorpay keys, 0 server secrets/DB URLs/private keys). Packaged offline demo bundle under git-ignored `build/demo-package/` and `build/CampusKart-1.0.0-demo-package.zip` (`CampusKart-1.0.0-staging-debug.apk`, `START-HERE.html`, `COLLEGE_DEMO_HANDOVER.md`, `SHA256SUMS.txt`). Release signing (`android/key.properties`) remains unconfigured; the older `2026-10-05` `app-release.apk` is stale and must not be used for this demo.
+
+- [x] Phase 6 staging API checks — fresh Clerk development sessions for staff, administrator and two suppliers passed 18 read requests, identity checks, cross-role denials and mixed-order visibility checks. Verified the captured test payment, completed pickup, cancelled order and existing basket without modifying them.
+- [x] Fixed stale payment totals, outstanding pickup balances, misleading setup warnings during fulfillment and payment guidance for rejected orders. Added one timeout retry during session restoration with an account identity check. Authorization errors are not retried. Three payment regressions reproduced before the fixes. All 256 Flutter tests passed after the changes. Dart analysis, changed-file formatting, server typecheck and staging Android debug build passed.
+- [ ] Server suite passed 60 tests and skipped two requiring a disposable database. Run the authenticated integration and concurrent checkout suites against an isolated database before claiming full coverage. Offline and timeout recovery used automated test fixtures.
+
+- [x] Phase 5 staging demo catalog — 16 published products across two suppliers. Fruits and Vegetables have four listings each. Office Supplies, Stationery, Groceries and Beverages have two each. Updated five listings in place, retaining stock and prices, and added eleven with illustrative prices and quantities. All 16 images are AI-generated demo illustrations, not supplier photographs. Uploaded through the authenticated supplier API, checked file contents against storage and approved through the admin review API.
+- [x] Checked all six staff category filters, apple search, descriptions, stock, prices and unique image URLs. On Android verified the refreshed Home grid, Fruits listing, Red Apples details and full-screen viewer. The existing three-pen basket remained intact.
+
+- [x] Phase 1 UI refinement — shared order headings and status badges, responsive basket and supplier controls, checkout summary, product editing links and order tracking. The staging debug APK was installed and staff order history inspected on Android. All 251 Flutter tests passed, including a populated 320-pixel basket. Dart analysis and formatting passed.
+- [ ] Verify the revised supplier and administrator screens and populated checkout on physical Android with the corresponding accounts. Payment capture, notification delivery and mixed-supplier acceptance remain separate checks.
+
+- [x] Verified the revised staging storefront on Android with live catalog photos and a missing-photo fallback. The direct workspace sign-in screen, search field and compact category links replace the illustrated welcome and pickup banners. Server approval and role enforcement are unchanged.
+- [ ] Check large system fonts and TalkBack on a physical device. The narrow phone and tablet layouts passed widget tests.
+
+- [x] 2026-12-21 — Staging Worker `63f6f9f1-c347-4e20-a439-6e366aae65dd` uses manual redirects for Razorpay and FCM. Readiness returned 200. After refresh and retry, Android opened Razorpay Test Mode checkout with the expected amount. Server tests passed (60 passed, 2 skipped).
+- [x] Phase 2 capture check - Razorpay Test Mode returned a captured INR payment matching the saved provider payment ID and order total. Neon showed one paid event. The Android payment screen showed PAID after relaunch, with no repeat checkout action. The original capture callback path was not observed.
+- [x] Staging has an active Razorpay Test Mode webhook subscription for payment.captured and refund.processed. All 16 server and 18 Flutter payment tests passed, including simulated cancellation, callback recovery, duplicate delivery and refund cases.
+- [ ] Verify a full provider refund and automatic webhook delivery before manual sync. Verify cancellation on Android using an unpaid online test order.
+
+- [ ] **Razorpay Test Mode — keys uploaded to staging; pending live Android checkout check.** Integration code across server (`payment.routes.ts`, `razorpay.ts`, webhook handler, `campus_claim_online_payment`, fulfillment guards), admin reconciliation, and Flutter (`OrderPaymentScreen`, `PaymentRepository`, `RazorpayCheckout`) is hardened for test-mode-only operation (`rzp_test_` enforced on server config, Flutter response parsing, and native SDK wrapper; `livemode: true` webhooks rejected; post-fulfillment refund sync fixed via `providerConfigured`; order reference shown in checkout description). All 3 secrets (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`) are validated locally (`npm run payments:check` + live `GET /v1/orders?count=1` HTTP 200), uploaded to `campuskart-api-staging`, and deployed at version `fe6ad198-5011-4eed-9ee1-3c17e40cf806` (signed `livemode: true` webhook probe rejected with `400`, unsigned rejected with `400`). See Phase 2 checks above for remaining device and provider verification.
 
 - [x] Hide automatic back arrows on staff Home, administrator Order Oversight, and Supplier orders dashboards while retaining back navigation on child screens; widget tests check each dashboard above an existing route.
 
@@ -26,17 +46,18 @@ Finish a working Android demo with configured test Clerk/Neon accounts, server-c
 - [x] Verified live Neon Object Storage bucket `campuskart` on branch `br-lucky-shadow-bi7fiq96` (`ap-southeast-1`): added `NEON_STORAGE_BUCKET=campuskart` to ignored `server/.env`, ran live SigV4 `PUT` upload, confirmed unauthenticated public read (`200 image/png`), and cleaned up with `DELETE` (`204`).
 - [x] Uploaded all 11 staging Worker secrets (including `AWS_ENDPOINT_URL_S3`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, and `NEON_STORAGE_BUCKET`) and deployed `campuskart-api-staging` version `3218b653-0639-4f0c-b912-26d7b9719f62`.
 - [x] Updated staff product browsing to a 2-column grid card layout (`StaffProductGridCard`) on Home and Discovery with shared `ProductImage` loading/error/empty handling (also reused in basket thumbnails), uncropped hero preview on Product Details (`BoxFit.contain`), and a tappable dark full-screen pinch-to-zoom viewer (`ProductImageViewerScreen`).
-- [ ] Verify live supplier gallery/camera photo upload and staff grid/full-screen product photos on an Android device.
+- [ ] Verify the supplier gallery and camera pickers on Android. Phase 5 covered the upload API and Android staff viewer.
 
 ## Supplier-led fulfillment (2026-12-21)
 
 - [x] Provisioned a second Clerk demo supplier with a separate active organization in Neon. Verified staging denied pending access, then returned separate inventory and order lists after approval. Supplier 2 could not read Supplier 1's order or history or access admin accounts.
-- [ ] Populate both suppliers' catalogs and verify mixed checkout on Android. The new supplier starts with no products.
+- [x] Phase 4 staging checkout - published Demo A4 Document Folder through supplier 2 and administrator review. The Android staff account placed CK-3DB0D399 with three pens (INR 60) and one folder (INR 25). Restored the original basket of three pens. Remaining staging stock was 497 pens and 29 folders.
+- [x] Two separate Clerk development supplier sessions saw only their own portions through the staging API. Both advanced through accepted, preparing, ready and completed. The API rejected cross-supplier access, a skipped state, missing collection confirmation and duplicate pickup. Simulated pay-at-pickup collection left payment pending after INR 60 and paid after INR 85. No money or goods changed hands. Android tracking showed Completed and eight inbox entries matched the transitions. Tapping a real staging order push opened the inbox.
 
 - [x] Migrated three prior demo orders and deployed staging Worker e78a0050-33f0-47fc-8231-20c042e7ab23. Verified supplier acceptance, preparation and readiness, staff/admin progress, blocked out-of-scope changes, required collection confirmation, audited admin cancellation and restocking through live API calls. One cancelled test order remains.
 - [x] Tested mixed supplier decisions, rejection reasons, subtotals, partial collection, duplicate rejection, invalid transitions and payment completion with isolated PostgreSQL fixtures in `server/test/fulfillment.sql`. Run only on a migrated disposable database. The fixture transaction rolls back.
 - [x] Added visible-screen refresh every 15 seconds, supplier actions, staff tracking, dashboard alerts and per-supplier admin overrides. Flutter passed 241 tests. Server passed 53 with two integration tests skipped. The debug APK was installed and launched.
-- [ ] Walk through mixed-supplier pickup with two real supplier sessions on Android and verify staff push delivery. Supplier and administrator alerts are foreground dashboard updates only. Online payment setup remains on hold for PAN.
+- [ ] Repeat the supplier actions through both Android supplier dashboards. This run covered staff Android and supplier API sessions.
 
 ## Replacement demo environment (2026-12-21)
 
@@ -56,7 +77,10 @@ Finish a working Android demo with configured test Clerk/Neon accounts, server-c
 
 - [x] Registered the Android package in the owner's Firebase project. Configured the ignored Android file, local server environment and staging Worker secret. The dedicated sender has only `cloudmessaging.messages.create`. Local configuration checks and an FCM HTTP v1 validation-only request passed.
 - [x] Built and installed the Firebase-enabled debug APK on the Motorola Edge 70 Fusion. Android logged successful Firebase initialization. All five Flutter push tests and six server push tests passed. The staging device endpoint rejected a missing token for staff (400) and blocked supplier and administrator sessions (403).
-- [ ] Verify staff opt-in and delivery of an order update on the phone. At setup, Android permission was off and no devices were registered. A validation-only request sends no notification.
+- [x] Phase 3 device delivery checked on the Motorola Edge 70 Fusion. Notification permission was already granted. After a session timeout and retry, staging refreshed one active staff device registration. The local server sender used the real Firebase HTTP v1 API with diagnostic text and a 90-second TTL. Three requests returned 200. The foreground alert appeared, and background and cold-start taps each opened the authenticated Notifications screen. No order was changed.
+- [x] Eight Flutter push tests, fourteen inbox/account tests and six server push tests passed. Permission changes, rotation, logout and account switching used test doubles.
+- [x] Verified a staging supplier transition, FCM delivery and matching authenticated staff inbox entry during Phase 4.
+- [ ] Repeat permission changes, logout, account switching and token rotation on a physical test device.
 
 ## College demo Phase 3 implementation (2026-12-20, local only)
 
@@ -67,7 +91,7 @@ All 234 Flutter tests passed. Flutter analysis, formatting, TypeScript checking,
 - [x] Handle a notification that launches the app, background taps and foreground updates. Queue a launch tap until staff approval and load order details only from the authenticated inbox. Simulated events cover staff attachment and logout.
 - [x] Exercise permission denial and revocation, token rotation, failed registration retry, overlapping logout and account changes with a fake Android messaging adapter and HTTP client.
 - [x] Check local settings with `npm run push:check`. The Firebase Android file and server service account are absent. Keep setup, database migration and deployment deferred.
-- [ ] Verify delivery on a Google Play services Android device after final configuration. Test foreground updates, both tap paths, role restrictions, registration, refresh, permission changes, logout and account switching. See [integration setup](INTEGRATIONS_SETUP.md).
+- [x] Device delivery, registration and both tap paths verified. See Firebase demo setup above for remaining checks.
 
 ## College demo Phase 2 implementation (2026-12-20, local only)
 

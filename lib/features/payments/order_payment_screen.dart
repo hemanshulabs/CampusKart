@@ -65,7 +65,7 @@ class _OrderPaymentScreenState extends State<OrderPaymentScreen> {
       var payment = await _repository.get(token, widget.order.id);
       if (payment.method == 'razorpay' &&
           payment.status != 'refunded' &&
-          payment.onlineEnabled) {
+          payment.providerConfigured) {
         if (!mounted) return;
         setState(() => _payment = payment);
         payment = await _repository.sync(token, widget.order.id);
@@ -105,7 +105,10 @@ class _OrderPaymentScreenState extends State<OrderPaymentScreen> {
           'The order amount changed. Reopen order details before paying.',
         );
       }
-      final receipt = await _gateway.open(checkout);
+      final receipt = await _gateway.open(
+        checkout,
+        orderReference: widget.order.orderReference,
+      );
       if (!mounted) return;
       final payment = await _repository.verify(
         await _token(),
@@ -142,6 +145,8 @@ class _OrderPaymentScreenState extends State<OrderPaymentScreen> {
       'Checkout could not be confirmed. Your order is saved. Refresh payment status before retrying.',
   };
 
+  String _amount(int minor) => '₹${(minor / 100).toStringAsFixed(2)}';
+
   String _guidance(OrderPayment payment, String orderStatus, bool payable) {
     if (payment.status == 'refunded') {
       return 'Full refund confirmed. No further payment is needed.';
@@ -157,12 +162,23 @@ class _OrderPaymentScreenState extends State<OrderPaymentScreen> {
     if (orderStatus == 'cancelled') {
       return 'Order cancelled. Do not make another payment.';
     }
+    if (orderStatus == 'rejected') {
+      return 'Order declined. No payment is due.';
+    }
     if (_error != null) return 'Check payment status before paying again.';
     if (payment.method == 'razorpay') {
       return payment.status == 'failed'
           ? 'The last online attempt failed. Do not pay at pickup.'
           : 'Online payment selected. Do not pay again at pickup.';
     }
+    if (payment.collectedMinor > 0) {
+      final balance = payment.totalMinor - payment.collectedMinor;
+      if (balance <= 0) {
+        return 'Collection recorded. Refresh before paying again.';
+      }
+      return '${_amount(payment.collectedMinor)} collected. ${_amount(balance)} remaining at pickup.';
+    }
+    if (payment.totalMinor == 0) return 'No payment is due.';
     return payable
         ? 'Pay at pickup, or choose an online test payment below.'
         : 'Pay at pickup.';
@@ -204,6 +220,9 @@ class _OrderPaymentScreenState extends State<OrderPaymentScreen> {
         payment != null &&
         _error == null &&
         payment.onlineEnabled &&
+        payment.providerConfigured &&
+        payment.collectedMinor == 0 &&
+        payment.totalMinor == widget.order.totalMinor &&
         ['pending', 'failed'].contains(payment.status) &&
         !payment.awaitingCapture &&
         payment.totalMinor >= 100 &&
@@ -214,23 +233,23 @@ class _OrderPaymentScreenState extends State<OrderPaymentScreen> {
         backgroundColor: KartColors.canvas,
         appBar: AppBar(title: const Text('Order payment')),
         body: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
           children: [
             KartCard(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
               child: Column(
                 children: [
                   Container(
                     width: 52,
                     height: 52,
                     decoration: const BoxDecoration(
-                      color: KartColors.subtle,
+                      color: KartColors.primarySoft,
                       shape: BoxShape.circle,
                     ),
                     child: const Icon(
                       Icons.payments_outlined,
                       size: 24,
-                      color: KartColors.ink,
+                      color: KartColors.primaryDark,
                       semanticLabel: 'Order payment',
                     ),
                   ),
@@ -245,31 +264,27 @@ class _OrderPaymentScreenState extends State<OrderPaymentScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    widget.order.formattedTotal,
+                    payment == null
+                        ? widget.order.formattedTotal
+                        : _amount(payment.totalMinor),
                     style: const TextStyle(
-                      fontSize: 28,
+                      fontSize: 32,
                       fontWeight: FontWeight.w800,
-                      letterSpacing: -0.6,
+                      letterSpacing: -0.8,
                       color: KartColors.ink,
+                      fontFeatures: [FontFeature.tabularFigures()],
                     ),
                   ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            if (payment != null)
-              KartCard(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Center(
-                      child: KartStatusBadge(
-                        label: payment.awaitingCapture
-                            ? 'Payment status: PROCESSING'
-                            : 'Payment status: ${payment.status.toUpperCase()}',
-                        tone: _toneForStatus(payment),
-                      ),
+                  if (payment != null) ...[
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 16),
+                      child: Divider(height: 1, thickness: 0.75),
+                    ),
+                    KartStatusBadge(
+                      label: payment.awaitingCapture
+                          ? 'Payment status: PROCESSING'
+                          : 'Payment status: ${payment.status.toUpperCase()}',
+                      tone: _toneForStatus(payment),
                     ),
                     const SizedBox(height: 10),
                     Text(
@@ -278,15 +293,16 @@ class _OrderPaymentScreenState extends State<OrderPaymentScreen> {
                       style: const TextStyle(
                         fontSize: 13.5,
                         height: 1.45,
-                        color: KartColors.ink,
+                        color: KartColors.inkSoft,
                       ),
                     ),
-                    if (!payment.onlineEnabled &&
+                    if (!payment.providerConfigured &&
                         orderStatus == 'placed' &&
                         ['pending', 'failed'].contains(payment.status)) ...[
                       const SizedBox(height: 8),
                       const Text(
                         'Online test payments are not configured yet.',
+                        textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 12.5,
                           color: KartColors.muted,
@@ -294,8 +310,9 @@ class _OrderPaymentScreenState extends State<OrderPaymentScreen> {
                       ),
                     ],
                   ],
-                ),
+                ],
               ),
+            ),
             if (_busy) ...[
               const SizedBox(height: 16),
               const LinearProgressIndicator(
@@ -304,7 +321,7 @@ class _OrderPaymentScreenState extends State<OrderPaymentScreen> {
               ),
             ],
             if (_error != null) ...[
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
               KartBanner(message: _error!, tone: KartTone.danger),
             ],
             const SizedBox(height: 20),
@@ -330,11 +347,14 @@ class _OrderPaymentScreenState extends State<OrderPaymentScreen> {
               label: const Text('Refresh payment status'),
             ),
             const SizedBox(height: 16),
-            const KartBanner(
-              tone: KartTone.neutral,
-              icon: Icons.verified_user_outlined,
-              message:
-                  'Test mode only. No real money is charged. Payment updates once confirmed.',
+            const Text(
+              'Test mode only • No real money is charged.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: KartColors.muted,
+              ),
             ),
           ],
         ),

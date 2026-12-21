@@ -6,6 +6,7 @@ import '../../core/catalog/campus_supplier_product.dart';
 import '../../core/config/app_theme.dart';
 import '../../core/widgets/kart_ui.dart';
 import '../auth/sign_in_screen.dart';
+import '../catalog/widgets/product_image.dart';
 import 'data/supplier_workspace_repository.dart';
 import 'supplier_add_product_screen.dart';
 import 'supplier_edit_product_screen.dart';
@@ -154,14 +155,12 @@ class _SupplierProductListScreenState extends State<SupplierProductListScreen> {
               )
             : ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 88),
                 children: [
-                  _buildIntro(),
-                  const SizedBox(height: 16),
                   _buildSearch(),
                   const SizedBox(height: 12),
                   _buildFilters(),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
                   if (products.isEmpty)
                     _buildEmpty()
                   else
@@ -172,33 +171,25 @@ class _SupplierProductListScreenState extends State<SupplierProductListScreen> {
     );
   }
 
-  Widget _buildIntro() => const KartHeroCard(
-    eyebrow: 'Catalog desk',
-    title: 'Keep every item ready for campus.',
-    subtitle:
-        'Products you submit or update go through administrator review before appearing to staff.',
-    icon: Icons.inventory_2_outlined,
-  );
-
   Widget _buildSearch() => TextField(
     controller: _searchController,
     onChanged: (_) => setState(() {}),
     decoration: InputDecoration(
       prefixIcon: const Icon(Icons.search_rounded, color: KartColors.muted),
       hintText: 'Search your products',
-      fillColor: KartColors.canvas,
+      fillColor: KartColors.surface,
       filled: true,
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(KartRadii.pill),
         borderSide: BorderSide.none,
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(KartRadii.pill),
         borderSide: BorderSide.none,
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: KartColors.primary, width: 1.2),
+        borderRadius: BorderRadius.circular(KartRadii.pill),
+        borderSide: const BorderSide(color: KartColors.ink, width: 1.2),
       ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
     ),
@@ -219,10 +210,10 @@ class _SupplierProductListScreenState extends State<SupplierProductListScreen> {
             showCheckmark: false,
             onSelected: (_) => setState(() => _filter = filter),
             selectedColor: KartColors.ink,
-            backgroundColor: KartColors.canvas,
+            backgroundColor: KartColors.surface,
             side: BorderSide.none,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(KartRadii.pill),
             ),
             labelStyle: TextStyle(
               color: selected ? Colors.white : KartColors.ink,
@@ -237,7 +228,7 @@ class _SupplierProductListScreenState extends State<SupplierProductListScreen> {
 
   Widget _buildProductCard(CampusSupplierProduct product) => KartCard(
     margin: const EdgeInsets.only(bottom: 10),
-    padding: const EdgeInsets.all(12),
+    padding: const EdgeInsets.all(14),
     onTap: () async {
       final updated = await Navigator.push<bool>(
         context,
@@ -251,30 +242,20 @@ class _SupplierProductListScreenState extends State<SupplierProductListScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
-          width: 60,
-          height: 60,
+          width: 72,
+          height: 72,
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
             color: KartColors.subtle,
             borderRadius: BorderRadius.circular(KartRadii.md),
+            border: Border.all(color: KartColors.line, width: 0.75),
           ),
-          child: product.imageUrl == null
-              ? const Icon(
-                  Icons.inventory_2_outlined,
-                  color: KartColors.muted,
-                  semanticLabel: 'No product image',
-                )
-              : Image.network(
-                  product.imageUrl!,
-                  fit: BoxFit.cover,
-                  semanticLabel: 'Product image for ${product.name}',
-                  errorBuilder: (context, error, stackTrace) => const Center(
-                    child: Icon(
-                      Icons.broken_image_outlined,
-                      semanticLabel: 'Failed to load product image',
-                    ),
-                  ),
-                ),
+          child: ProductImage(
+            imageUrl: product.imageUrl,
+            productName: product.name,
+            fit: BoxFit.contain,
+            iconSize: 26,
+          ),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -287,7 +268,7 @@ class _SupplierProductListScreenState extends State<SupplierProductListScreen> {
                   fontSize: 15,
                   fontWeight: FontWeight.w800,
                 ),
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
               const SizedBox(height: 3),
@@ -322,9 +303,9 @@ class _SupplierProductListScreenState extends State<SupplierProductListScreen> {
         const Padding(
           padding: EdgeInsets.only(top: 18),
           child: Icon(
-            Icons.chevron_right_rounded,
-            size: 18,
-            color: KartColors.muted,
+            Icons.edit_outlined,
+            size: 19,
+            color: KartColors.primaryDark,
           ),
         ),
       ],

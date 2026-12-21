@@ -107,85 +107,84 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
             )
           : ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
               children: [
                 _buildHeader(),
+                if (_order.portions.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  KartCard(
+                    padding: const EdgeInsets.all(16),
+                    child: OrderProgress(_order),
+                  ),
+                ],
                 const SizedBox(height: 12),
-                _buildStatusCard(),
-                OrderProgress(_order),
+                _buildPickupAndPaymentCard(),
                 const SizedBox(height: 12),
-                if (_order.portions.isEmpty)
-                  _buildItemsCard()
-                else
-                  _section(
-                    title: 'Order total',
-                    child: _line('Total', _order.formattedTotal, bold: true),
-                  ),
-                const SizedBox(height: 12),
-                _buildPickupCard(),
-                const SizedBox(height: 16),
-                SizedBox(
-                  height: 48,
-                  child: OutlinedButton.icon(
-                    onPressed: _loading
-                        ? null
-                        : () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => OrderPaymentScreen(order: _order),
-                            ),
-                          ),
-                    icon: const Icon(Icons.payments_outlined, size: 18),
-                    label: const Text('Payment status and options'),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                SizedBox(
-                  height: 48,
-                  child: OutlinedButton.icon(
-                    onPressed: _loading || _reordering || _order.items.isEmpty
-                        ? null
-                        : () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) =>
-                                  OrderTrackingScreen(order: _order),
-                            ),
-                          ),
-                    icon: const Icon(Icons.timeline_rounded, size: 18),
-                    label: const Text('Track order'),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                SizedBox(
-                  height: 48,
-                  child: FilledButton.icon(
-                    onPressed: _loading || _reordering || _order.items.isEmpty
-                        ? null
-                        : _reorder,
-                    icon: _reordering
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                              semanticsLabel: 'Adding to basket',
-                            ),
-                          )
-                        : const Icon(Icons.replay_rounded, size: 18),
-                    label: Text(_reordering ? 'Adding to basket…' : 'Reorder'),
-                  ),
-                ),
+                if (_order.portions.isEmpty) _buildItemsCard(),
               ],
             ),
     ),
-    bottomNavigationBar: _loading
-        ? Semantics(
-            label: 'Refreshing order details',
-            child: LinearProgressIndicator(minHeight: 2),
-          )
-        : null,
+    bottomNavigationBar: _error != null
+        ? null
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (_loading)
+                Semantics(
+                  label: 'Refreshing order details',
+                  child: const LinearProgressIndicator(minHeight: 2),
+                ),
+              KartBottomDock(
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 48,
+                        child: OutlinedButton.icon(
+                          onPressed:
+                              _loading || _reordering || _order.items.isEmpty
+                              ? null
+                              : () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        OrderTrackingScreen(order: _order),
+                                  ),
+                                ),
+                          icon: const Icon(Icons.timeline_rounded, size: 18),
+                          label: const Text('Track order'),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: SizedBox(
+                        height: 48,
+                        child: FilledButton.icon(
+                          onPressed:
+                              _loading || _reordering || _order.items.isEmpty
+                              ? null
+                              : _reorder,
+                          icon: _reordering
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                    semanticsLabel: 'Adding to basket',
+                                  ),
+                                )
+                              : const Icon(Icons.replay_rounded, size: 18),
+                          label: Text(_reordering ? 'Adding…' : 'Reorder'),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
   );
 
   Widget _buildError() {
@@ -213,36 +212,47 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
   }
 
   Widget _buildHeader() => KartCard(
+    padding: const EdgeInsets.all(18),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Order #${_order.orderReference}',
-          style: const TextStyle(
-            fontSize: 19,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.3,
-          ),
+        KartOrderHeading(
+          reference: 'Order #${_order.orderReference}',
+          status: _statusChip(_order.status),
+        ),
+        const SizedBox(height: 6),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Expanded(
+              child: Text(
+                _statusLabel(_order.status),
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.5,
+                  color: KartColors.ink,
+                ),
+              ),
+            ),
+            Text(
+              _order.formattedTotal,
+              style: const TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.35,
+                color: KartColors.ink,
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 4),
         Text(
           _formatDate(_order.createdAt),
-          style: const TextStyle(color: KartColors.muted, fontSize: 13),
+          style: const TextStyle(color: KartColors.muted, fontSize: 12.5),
         ),
-      ],
-    ),
-  );
-
-  Widget _buildStatusCard() => _section(
-    title: 'Status',
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          _statusLabel(_order.status),
-          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-        ),
-        _statusChip(_order.status),
       ],
     ),
   );
@@ -250,27 +260,94 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
   Widget _buildItemsCard() => _section(
     title: 'Items',
     child: _order.items.isEmpty
-        ? const Text('No item details were returned for this order.')
+        ? const Text(
+            'No item details were returned for this order.',
+            style: TextStyle(color: KartColors.muted),
+          )
         : Column(
             children: [
               for (var index = 0; index < _order.items.length; index++) ...[
-                if (index > 0) const Divider(height: 24),
+                if (index > 0) const Divider(height: 22, thickness: 0.75),
                 _buildItem(_order.items[index]),
               ],
-              const Divider(height: 28),
+              const Divider(height: 26, thickness: 0.75),
               _line('Total', _order.formattedTotal, bold: true),
             ],
           ),
   );
 
-  Widget _buildPickupCard() => _section(
-    title: 'Pickup details',
+  Widget _buildPickupAndPaymentCard() => KartCard(
+    padding: EdgeInsets.zero,
     child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _line('Collection point', _order.pickupLocation),
-        const SizedBox(height: 10),
-        _line('Pickup window', _order.pickupSchedule),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Pickup details',
+                style: TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w800,
+                  color: KartColors.ink,
+                ),
+              ),
+              const SizedBox(height: 12),
+              _line('Collection point', _order.pickupLocation),
+              const SizedBox(height: 8),
+              _line('Pickup window', _order.pickupSchedule),
+            ],
+          ),
+        ),
+        const Divider(height: 1, thickness: 0.75),
+        InkWell(
+          onTap: _loading
+              ? null
+              : () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => OrderPaymentScreen(order: _order),
+                  ),
+                ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: const BoxDecoration(
+                    color: KartColors.subtle,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.payments_outlined,
+                    size: 19,
+                    color: KartColors.ink,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Text(
+                    'Payment status and options',
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      color: KartColors.ink,
+                    ),
+                  ),
+                ),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: KartColors.muted,
+                ),
+              ],
+            ),
+          ),
+        ),
       ],
     ),
   );

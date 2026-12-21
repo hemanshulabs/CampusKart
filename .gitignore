@@ -33,6 +33,7 @@ migrate_working_dir/
 /build/
 /server/node_modules/
 /server/dist/
+/server/.wrangler/
 /server/.env
 /server/.env.*
 !/server/.env.example

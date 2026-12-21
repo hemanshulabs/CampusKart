@@ -282,102 +282,85 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   Widget _buildCard(CampusNotification notification) => KartCard(
     onTap: () => _markRead(notification),
-    padding: EdgeInsets.zero,
-    color: notification.isRead ? KartColors.surface : KartColors.primarySoft,
-    borderColor: notification.isRead
-        ? KartColors.line
-        : KartColors.primary.withValues(alpha: 0.22),
-    child: IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (!notification.isRead)
-            Container(width: 4, color: KartColors.primary),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    padding: const EdgeInsets.all(14),
+    color: KartColors.surface,
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: notification.isRead
+                ? KartColors.subtle
+                : KartColors.primarySoft,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            notification.isRead
+                ? Icons.notifications_none_rounded
+                : Icons.notifications_active_rounded,
+            color: notification.isRead
+                ? KartColors.inkSoft
+                : KartColors.primary,
+            size: 19,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
                 children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: notification.isRead
-                          ? KartColors.subtle
-                          : KartColors.surface,
-                      borderRadius: BorderRadius.circular(KartRadii.sm),
-                    ),
-                    child: Icon(
-                      notification.isRead
-                          ? Icons.notifications_none_rounded
-                          : Icons.notifications_active_rounded,
-                      color: notification.isRead
-                          ? KartColors.inkSoft
-                          : KartColors.primary,
-                      size: 18,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                notification.title,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 14,
-                                  color: KartColors.ink,
-                                ),
-                              ),
-                            ),
-                            if (!notification.isRead)
-                              Padding(
-                                padding: const EdgeInsets.only(left: 8),
-                                child: Semantics(
-                                  label: 'Unread notification',
-                                  child: Container(
-                                    width: 8,
-                                    height: 8,
-                                    decoration: const BoxDecoration(
-                                      color: KartColors.primary,
-                                      shape: BoxShape.circle,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          notification.body,
-                          style: const TextStyle(
-                            color: KartColors.muted,
-                            fontSize: 13,
-                            height: 1.4,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          _formatDate(notification.createdAt),
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            color: KartColors.muted,
-                          ),
-                        ),
-                      ],
+                    child: Text(
+                      notification.title,
+                      style: TextStyle(
+                        fontWeight: notification.isRead
+                            ? FontWeight.w700
+                            : FontWeight.w800,
+                        fontSize: 14.5,
+                        letterSpacing: -0.15,
+                        color: KartColors.ink,
+                      ),
                     ),
                   ),
+                  if (!notification.isRead)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 8),
+                      child: Semantics(
+                        label: 'Unread notification',
+                        child: Container(
+                          width: 8,
+                          height: 8,
+                          decoration: const BoxDecoration(
+                            color: KartColors.primary,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      ),
+                    ),
                 ],
               ),
-            ),
+              const SizedBox(height: 4),
+              Text(
+                notification.body,
+                style: const TextStyle(
+                  color: KartColors.muted,
+                  fontSize: 13.5,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                _formatDate(notification.createdAt),
+                style: const TextStyle(fontSize: 11.5, color: KartColors.muted),
+              ),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     ),
   );
 

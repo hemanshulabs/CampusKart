@@ -149,7 +149,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           icon: Icons.storefront_outlined,
           title: 'Campus pickup',
           detail:
-              'Your confirmed collection point and pickup window appear after placing the order.',
+              'You will see the collection point and pickup time after you place your order.',
         ),
       ),
       const SizedBox(height: 20),
@@ -159,7 +159,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         child: Column(
           children: [
             for (var i = 0; i < cart.items.length; i++) ...[
-              if (i > 0) const SizedBox(height: 10),
+              if (i > 0) const Divider(height: 24),
               KartInfoRow(
                 label: '${cart.items[i].quantity}× ${cart.items[i].name}',
                 value: cart.items[i].formattedLineTotal,
@@ -257,13 +257,13 @@ class _CheckoutInfoRow extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Container(
-        width: 38,
-        height: 38,
-        decoration: BoxDecoration(
+        width: 40,
+        height: 40,
+        decoration: const BoxDecoration(
           color: KartColors.primarySoft,
-          borderRadius: BorderRadius.circular(KartRadii.sm),
+          borderRadius: BorderRadius.all(Radius.circular(10)),
         ),
-        child: Icon(icon, color: KartColors.primary, size: 19),
+        child: Icon(icon, color: KartColors.primaryDark, size: 21),
       ),
       const SizedBox(width: 12),
       Expanded(

@@ -4,12 +4,21 @@ import { createHmac } from 'node:crypto';
 import { Hono } from 'hono';
 import { app } from '../src/app.js';
 import { createPaymentRoutes, createPaymentWebhookRoutes, recordProviderPayment } from '../src/modules/payments/payment.routes.js';
-import { assertCaptured, paymentConfiguration, validSignature, type ProviderPayment } from '../src/modules/payments/razorpay.js';
+import { assertCaptured, paymentConfiguration, razorpayRequest, validSignature, type ProviderPayment } from '../src/modules/payments/razorpay.js';
 import type { AppEnv } from '../src/types.js';
 import type { queryDatabase } from '../src/db/pool.js';
 import { validateAuditQuery } from '../src/modules/admin/audit.validation.js';
 
 const env = { DATABASE_URL: 'test', RAZORPAY_KEY_ID: 'rzp_test_fixture', RAZORPAY_KEY_SECRET: 'fixture-secret' };
+
+test('Worker checkout uses manual redirects and rejects a redirected provider response', async () => {
+  let redirect: RequestRedirect | undefined;
+  await assert.rejects(razorpayRequest(env, 'orders', { amount: 12500 }, async (_, init) => {
+    redirect = init?.redirect;
+    return Response.redirect('https://example.invalid/', 307);
+  }), /could not confirm/);
+  assert.equal(redirect, 'manual');
+});
 const payment: ProviderPayment = { id: 'pay_fixture', order_id: 'order_fixture', amount: 12500, currency: 'INR', status: 'captured', captured: true };
 
 test('signature verification rejects tampering and malformed signatures', async () => {
@@ -28,9 +37,9 @@ test('only test keys are allowed; captured amount/currency/order must match', ()
   }
 });
 
-function fixture(options: { attempts?: ProviderPayment[]; orderStatus?: string; missing?: boolean; role?: 'staff' | 'supplier' | 'administrator'; claimed?: boolean; providerId?: string; provider?: ProviderPayment; providerFailure?: boolean } = {}) {
+function fixture(options: { attempts?: ProviderPayment[]; orderStatus?: string; started?: boolean; missing?: boolean; role?: 'staff' | 'supplier' | 'administrator'; claimed?: boolean; providerId?: string; provider?: ProviderPayment; providerFailure?: boolean } = {}) {
   const calls: Array<{ sql: string; params: unknown[] }> = [];
-  const row = { order_id: 'campus-order', total_minor: 12500, order_status: options.orderStatus ?? 'placed', method: options.providerId ? 'razorpay' : 'pay_at_pickup', status: 'pending', provider_order_id: options.providerId ?? null, provider_payment_id: null, reference: null };
+  const row = { order_id: 'campus-order', total_minor: 12500, order_status: options.orderStatus ?? 'placed', started: options.started ?? false, method: options.providerId ? 'razorpay' : 'pay_at_pickup', status: 'pending', provider_order_id: options.providerId ?? null, provider_payment_id: null, reference: null };
   const query: typeof queryDatabase = async <T>(_db: string, sql: string, params: unknown[] = []) => {
     calls.push({ sql, params });
     if (sql.includes('FROM orders o LEFT JOIN')) return { rows: (options.missing ? [] : [row]) as T[] };
@@ -185,4 +194,21 @@ test('webhooks reject malformed bodies, mismatched receipts and unconfirmed refu
   const wrong = fixture({ provider: { ...payment, id: 'pay_other' } });
   assert.equal((await wrong.deliver(captureEvent)).status, 503);
   assert.equal(wrong.calls.length, 0);
+  const liveEvent = JSON.stringify({ event: 'payment.captured', payload: { payment: { entity: { id: payment.id, livemode: true } } } });
+  const live = fixture({ provider: payment });
+  assert.equal((await live.deliver(liveEvent)).status, 400);
+  assert.equal(live.providerCalls(), 0);
+});
+
+test('sync exposes providerConfigured even after fulfillment starts while blocking new checkout', async () => {
+  const f = fixture({ providerId: payment.order_id, started: true, attempts: [refund] });
+  const syncResponse = await f.call('sync');
+  assert.equal(syncResponse.status, 200);
+  const synced = (await syncResponse.json()).payment;
+  assert.equal(synced.providerConfigured, true);
+  assert.equal(synced.onlineEnabled, false);
+  assert.equal(synced.status, 'refunded');
+  const retry = fixture({ providerId: payment.order_id, started: true });
+  assert.equal((await retry.call('checkout')).status, 409);
+  assert.equal(retry.providerCalls(), 0);
 });

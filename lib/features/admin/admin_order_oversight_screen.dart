@@ -445,21 +445,11 @@ class _AdminOrderOversightScreenState extends State<AdminOrderOversightScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  order.orderReference,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15.5,
-                    letterSpacing: -0.2,
-                  ),
-                ),
-              ),
-              _statusChip(order.status),
-            ],
+          KartOrderHeading(
+            reference: order.orderReference,
+            status: _statusChip(order.status),
           ),
+          const SizedBox(height: 4),
           const SizedBox(height: 6),
           Text(
             '${order.pickupLocation} • ${order.formattedTotal}',
@@ -482,11 +472,11 @@ class _AdminOrderOversightScreenState extends State<AdminOrderOversightScreen>
             const SizedBox(height: 12),
             SizedBox(
               width: double.infinity,
-              height: 42,
+              height: 50,
               child: FilledButton.tonal(
                 style: FilledButton.styleFrom(
-                  backgroundColor: KartColors.subtle,
-                  foregroundColor: KartColors.ink,
+                  backgroundColor: KartColors.primarySoft,
+                  foregroundColor: KartColors.primaryDark,
                 ),
                 onPressed: _advancingOrderId != null || _signingOut
                     ? null

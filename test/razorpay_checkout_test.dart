@@ -77,19 +77,26 @@ void main() {
     'native success returns a receipt for later server verification',
     () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      Map<dynamic, dynamic>? sentOptions;
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(
-            channel,
-            (_) async => {
+          .setMockMethodCallHandler(channel, (call) async {
+            if (call.method == 'open') {
+              sentOptions = call.arguments as Map<dynamic, dynamic>;
+            }
+            return {
               'type': 0,
               'data': {
                 'razorpay_payment_id': 'pay_fixture',
                 'razorpay_order_id': 'order_fixture',
                 'razorpay_signature': 'signed-receipt',
               },
-            },
-          );
-      final receipt = await RazorpayCheckout().open(checkout);
+            };
+          });
+      final receipt = await RazorpayCheckout().open(
+        checkout,
+        orderReference: 'CK-TEST',
+      );
+      expect(sentOptions?['description'], 'Order #CK-TEST — test payment');
       expect(receipt.paymentId, 'pay_fixture');
       expect(receipt.signature, 'signed-receipt');
     },

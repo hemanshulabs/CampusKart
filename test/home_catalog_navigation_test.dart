@@ -42,6 +42,41 @@ class _HomeCatalogRepository extends StaffCatalogRepository {
 }
 
 void main() {
+  for (final width in [320.0, 768.0]) {
+    testWidgets('Shop layout adapts at width $width', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = Size(width, 860);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: TextScaler.linear(width < 400 ? 1.5 : 1)),
+            child: child!,
+          ),
+          home: HomeScreen(
+            catalogRepository: _HomeCatalogRepository(),
+            sessionToken: () async => 'staff-token',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Products'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Blue Pen'),
+        140,
+        scrollable: find.byType(Scrollable).first,
+      );
+      final grid = tester.widget<SliverGrid>(find.byType(SliverGrid));
+      final layout =
+          grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
+      expect(layout.crossAxisCount, width < 400 ? 1 : 4);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('staff home hides back arrow above an existing route', (
     tester,
   ) async {
@@ -88,7 +123,10 @@ void main() {
 
       expect(repository.lastToken, 'staff-token');
       expect(find.text('Stationery'), findsOneWidget);
-      expect(find.byIcon(Icons.menu_book_outlined), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(RegExp(r'Stationery category')),
+        findsOneWidget,
+      );
       expect(find.byType(SliverGrid), findsOneWidget);
       expect(find.byType(StaffProductGridCard), findsOneWidget);
       expect(find.text('Deals'), findsNothing);

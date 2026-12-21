@@ -311,13 +311,13 @@ class _StaffProfileScreenState extends State<StaffProfileScreen> {
               ),
               const SizedBox(height: 20),
               SizedBox(
-                height: 48,
+                height: 50,
                 child: OutlinedButton.icon(
                   onPressed: _signingOut ? null : _signOut,
                   style: OutlinedButton.styleFrom(
                     foregroundColor: KartColors.primary,
-                    side: const BorderSide(
-                      color: KartColors.primary,
+                    side: BorderSide(
+                      color: KartColors.primary.withValues(alpha: 0.35),
                       width: 1.2,
                     ),
                   ),
@@ -352,11 +352,11 @@ class _StaffProfileScreenState extends State<StaffProfileScreen> {
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       leading: Container(
-        width: 38,
-        height: 38,
-        decoration: BoxDecoration(
+        width: 40,
+        height: 40,
+        decoration: const BoxDecoration(
           color: KartColors.subtle,
-          borderRadius: BorderRadius.circular(KartRadii.sm),
+          shape: BoxShape.circle,
         ),
         child: Icon(icon, color: KartColors.ink, size: 20),
       ),

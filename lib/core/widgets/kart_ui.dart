@@ -93,7 +93,7 @@ abstract final class KartToast {
       show(context, message, tone: KartTone.info);
 }
 
-/// Clean flat surface card with hairline border and optional tap target.
+/// Clean flat surface card with generous rounding and optional tap target.
 class KartCard extends StatelessWidget {
   const KartCard({
     super.key,
@@ -103,7 +103,7 @@ class KartCard extends StatelessWidget {
     this.onTap,
     this.color = KartColors.surface,
     this.borderColor = KartColors.line,
-    this.radius = KartRadii.lg,
+    this.radius = 14,
   });
 
   final Widget child;
@@ -123,7 +123,9 @@ class KartCard extends StatelessWidget {
         color: color,
         shape: RoundedRectangleBorder(
           borderRadius: borderRadius,
-          side: BorderSide(color: borderColor, width: 1),
+          side: borderColor == Colors.transparent
+              ? BorderSide.none
+              : BorderSide(color: borderColor, width: 1),
         ),
         clipBehavior: Clip.antiAlias,
         child: onTap == null
@@ -139,6 +141,52 @@ class KartCard extends StatelessWidget {
 }
 
 /// Compact semantic badge pairing status text with an optional leading icon.
+class KartOrderHeading extends StatelessWidget {
+  const KartOrderHeading({
+    super.key,
+    required this.reference,
+    required this.status,
+  });
+  final String reference;
+  final Widget status;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: double.infinity,
+    child: Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 10,
+      runSpacing: 8,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.receipt_long_outlined,
+              size: 19,
+              color: KartColors.primaryDark,
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                reference,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -.25,
+                  color: KartColors.ink,
+                ),
+              ),
+            ),
+          ],
+        ),
+        status,
+      ],
+    ),
+  );
+}
+
 class KartStatusBadge extends StatelessWidget {
   const KartStatusBadge({
     super.key,
@@ -159,11 +207,12 @@ class KartStatusBadge extends StatelessWidget {
     final bg = kartToneBackground(tone);
     return Semantics(
       label: semanticLabel ?? label,
+      excludeSemantics: true,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
         decoration: BoxDecoration(
           color: bg,
-          borderRadius: BorderRadius.circular(KartRadii.pill),
+          borderRadius: BorderRadius.circular(7),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -180,6 +229,7 @@ class KartStatusBadge extends StatelessWidget {
                   color: fg,
                   fontSize: 11.5,
                   fontWeight: FontWeight.w700,
+                  letterSpacing: 0.1,
                   height: 1.15,
                 ),
               ),
@@ -292,7 +342,7 @@ class KartSectionHeader extends StatelessWidget {
               Text(
                 title,
                 style: const TextStyle(
-                  fontSize: 17,
+                  fontSize: 21,
                   fontWeight: FontWeight.w800,
                   letterSpacing: -0.35,
                   color: KartColors.ink,
@@ -315,8 +365,8 @@ class KartSectionHeader extends StatelessWidget {
           TextButton(
             onPressed: onAction,
             style: TextButton.styleFrom(
-              foregroundColor: KartColors.ink,
-              minimumSize: const Size(0, 36),
+              foregroundColor: KartColors.primaryDark,
+              minimumSize: const Size(0, 48),
               padding: const EdgeInsets.symmetric(horizontal: 10),
             ),
             child: Row(
@@ -371,10 +421,10 @@ class KartHeroCard extends StatelessWidget {
               width: 42,
               height: 42,
               decoration: BoxDecoration(
-                color: KartColors.subtle,
-                borderRadius: BorderRadius.circular(KartRadii.md),
+                color: KartColors.primarySoft,
+                shape: BoxShape.circle,
               ),
-              child: Icon(icon, size: 20, color: KartColors.ink),
+              child: Icon(icon, size: 22, color: KartColors.primaryDark),
             ),
             const SizedBox(width: 14),
           ],
@@ -530,10 +580,11 @@ class KartQuantityStepper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    height: 40,
+    height: 48,
     decoration: BoxDecoration(
-      color: KartColors.subtle,
-      borderRadius: BorderRadius.circular(KartRadii.pill),
+      color: KartColors.surface,
+      border: Border.all(color: KartColors.line),
+      borderRadius: BorderRadius.circular(KartRadii.md),
     ),
     child: Row(
       mainAxisSize: MainAxisSize.min,
@@ -557,6 +608,13 @@ class KartQuantityStepper extends StatelessWidget {
         ),
         IconButton(
           tooltip: 'Increase quantity',
+          style: IconButton.styleFrom(
+            foregroundColor: KartColors.primaryDark,
+            backgroundColor: KartColors.primarySoft,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(9),
+            ),
+          ),
           padding: EdgeInsets.zero,
           constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
           onPressed: enabled && canIncrease
@@ -705,13 +763,13 @@ class KartDrawer extends StatelessWidget {
                           color: item.selected
                               ? KartColors.primarySoft
                               : Colors.transparent,
-                          borderRadius: BorderRadius.circular(KartRadii.md),
+                          borderRadius: BorderRadius.circular(KartRadii.pill),
                           child: InkWell(
-                            borderRadius: BorderRadius.circular(KartRadii.md),
+                            borderRadius: BorderRadius.circular(KartRadii.pill),
                             onTap: item.onTap,
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
+                                horizontal: 14,
                                 vertical: 11,
                               ),
                               child: Row(
@@ -794,12 +852,14 @@ class KartInfoRow extends StatelessWidget {
     mainAxisAlignment: MainAxisAlignment.spaceBetween,
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(
-        label,
-        style: TextStyle(
-          color: bold ? KartColors.ink : KartColors.muted,
-          fontSize: bold ? 15 : 13.5,
-          fontWeight: bold ? FontWeight.w800 : FontWeight.w500,
+      Expanded(
+        child: Text(
+          label,
+          style: TextStyle(
+            color: bold ? KartColors.ink : KartColors.muted,
+            fontSize: bold ? 15 : 13.5,
+            fontWeight: bold ? FontWeight.w800 : FontWeight.w500,
+          ),
         ),
       ),
       const SizedBox(width: 12),
@@ -809,7 +869,7 @@ class KartInfoRow extends StatelessWidget {
           textAlign: TextAlign.end,
           style: TextStyle(
             color: KartColors.ink,
-            fontSize: bold ? 15.5 : 13.5,
+            fontSize: bold ? 17 : 14,
             fontWeight: bold ? FontWeight.w800 : FontWeight.w600,
             fontFeatures: const [FontFeature.tabularFigures()],
           ),
@@ -835,7 +895,7 @@ class KartBottomDock extends StatelessWidget {
     return Container(
       decoration: const BoxDecoration(
         color: KartColors.surface,
-        border: Border(top: BorderSide(color: KartColors.line, width: 1)),
+        border: Border(top: BorderSide(color: KartColors.line, width: 0.75)),
       ),
       child: SafeArea(
         child: Padding(padding: padding, child: child),

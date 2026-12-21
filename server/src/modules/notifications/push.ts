@@ -26,7 +26,7 @@ export async function firebaseAccessToken(account: { client_email: string; priva
   const key = await crypto.subtle.importKey('pkcs8', Uint8Array.from(atob(pem), (char) => char.charCodeAt(0)), { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
   const signature = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(unsigned));
   const response = await request('https://oauth2.googleapis.com/token', {
-    method: 'POST', redirect: 'error', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    method: 'POST', redirect: 'manual', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${unsigned}.${base64url(new Uint8Array(signature))}` }),
     signal: AbortSignal.timeout(10000),
   });
@@ -49,7 +49,7 @@ export async function sendOrderPush(env: RuntimeBindings | undefined, orderId: s
   const token = await firebaseAccessToken(account, request);
   const outcomes = await Promise.allSettled(devices.rows.map(async (device) => {
     const response = await request(`https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`, {
-      method: 'POST', redirect: 'error', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      method: 'POST', redirect: 'manual', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ message: { token: device.token, notification: genericOrderMessage, android: { priority: 'normal' } } }),
       signal: AbortSignal.timeout(10000),
     });

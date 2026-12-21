@@ -94,7 +94,7 @@ test('FCM delivery keeps the lock screen generic and removes only unregistered d
     return {rows:['valid','gone','offline'].map(token=>({token,clerk_user_id:'private-owner'})) as T[]};
   };
   const request: typeof fetch = async (url,init) => {
-    assert.equal(init?.redirect,'error');
+    assert.equal(init?.redirect,'manual');
     if(String(url).includes('oauth2.googleapis.com')) return Response.json({access_token:'fake'});
     assert.equal(String(url),'https://fcm.googleapis.com/v1/projects/fixture-project/messages:send');
     const { message } = JSON.parse(init!.body as string);

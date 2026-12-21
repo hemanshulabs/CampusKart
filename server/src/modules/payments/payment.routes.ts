@@ -8,7 +8,7 @@ import { PaymentError, assertCaptured, paymentConfiguration, razorpayRequest, va
 
 type RecordRow = { collected_minor?:number; started?:boolean; order_id: string; total_minor: number; order_status: string; method: string; status: string; provider_order_id: string | null; provider_payment_id: string | null; reference: string | null };
 type Dependencies = { query?: typeof queryDatabase; authenticate?: MiddlewareHandler<AppEnv>; authorize?: MiddlewareHandler<AppEnv>; request?: typeof fetch };
-const view = (row: RecordRow, enabled: boolean) => ({ orderStatus: row.order_status, method: row.method, status: row.status, reference: row.reference, onlineEnabled: enabled && !row.started, totalMinor: row.total_minor, collectedMinor:row.collected_minor??0 });
+const view = (row: RecordRow, enabled: boolean) => ({ orderStatus: row.order_status, method: row.method, status: row.status, reference: row.reference, providerConfigured: enabled, onlineEnabled: enabled && !row.started, totalMinor: row.total_minor, collectedMinor:row.collected_minor??0 });
 
 export function createPaymentRoutes(deps: Dependencies = {}) {
   const query = deps.query ?? queryDatabase;
@@ -82,7 +82,7 @@ export function createPaymentRoutes(deps: Dependencies = {}) {
     if (!database) throw new PaymentError('Database is not configured', 503);
     const row = await read(database, c.get('clerkUserId'), c.req.param('orderId'));
     if (!row) return c.json({ error: 'Order not found' }, 404);
-    if (row.order_status !== 'placed' || !['pending', 'failed'].includes(row.status)) throw new PaymentError('This order is no longer eligible for online payment.', 409);
+    if (row.order_status !== 'placed' || row.started || !['pending', 'failed'].includes(row.status)) throw new PaymentError('This order is no longer eligible for online payment.', 409);
     if (row.total_minor < 100) throw new PaymentError('Online payment requires an order of at least one rupee.', 400);
     const checkout = (providerOrderId: string) => ({ keyId, providerOrderId, amountMinor: row.total_minor, currency: 'INR' });
     if (row.provider_order_id) {
@@ -180,13 +180,16 @@ export function createPaymentWebhookRoutes(deps: Pick<Dependencies, 'query' | 'r
     if (!secret?.trim() || !database) return c.json({ error: 'Webhook is not configured' }, 503);
     const raw = await c.req.text();
     if (!await validSignature(raw, c.req.header('X-Razorpay-Signature') ?? '', secret)) return c.json({ error: 'Invalid webhook signature' }, 400);
-    let event: { event?: string; payload?: { payment?: { entity?: { id?: string } } } };
+    let event: { event?: string; payload?: { payment?: { entity?: { id?: string; livemode?: boolean } }; refund?: { entity?: { payment_id?: string; livemode?: boolean } } } };
     try { event = JSON.parse(raw); } catch { return c.json({ error: 'Invalid webhook body' }, 400); }
     if (!event || typeof event !== 'object') return c.json({ error: 'Invalid webhook body' }, 400);
     if (!['payment.captured', 'refund.processed'].includes(event.event ?? '')) return c.json({ received: true });
+    // This college demo strictly accepts test-mode events only.
+    if (event.payload?.payment?.entity?.livemode === true || event.payload?.refund?.entity?.livemode === true) {
+      return c.json({ error: 'Only test-mode payment webhooks are accepted.' }, 400);
+    }
     // refund.processed carries a refund entity rather than a payment entity.
-    const payload = event.payload as typeof event.payload & { refund?: { entity?: { payment_id?: string } } };
-    const id = event.event === 'refund.processed' ? payload?.refund?.entity?.payment_id : payload?.payment?.entity?.id;
+    const id = event.event === 'refund.processed' ? event.payload?.refund?.entity?.payment_id : event.payload?.payment?.entity?.id;
     if (typeof id !== 'string' || !/^pay_[a-zA-Z0-9]+$/.test(id)) return c.json({ error: 'Missing provider payment' }, 400);
     try {
       const payment = await razorpayRequest<ProviderPayment>(c.env, `payments/${id}`, undefined, deps.request);

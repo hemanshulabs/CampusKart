@@ -275,21 +275,9 @@ class _SupplierOrderDetailsScreenState
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                order.orderReference,
-                style: const TextStyle(
-                  color: KartColors.ink,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.3,
-                ),
-              ),
-            ),
-            _statusChip(order.status),
-          ],
+        KartOrderHeading(
+          reference: order.orderReference,
+          status: _statusChip(order.status),
         ),
         const SizedBox(height: 10),
         Text(

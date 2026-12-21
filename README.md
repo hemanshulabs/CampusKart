@@ -1,6 +1,6 @@
 ﻿# CampusKart
 
-CampusKart is a proposed private shopping app for authorized K. K. Wagh College staff. Staff will be able to browse campus products, search and filter the catalog, place orders, and track order history. Suppliers will maintain product prices and stock; administrators will manage users, suppliers, catalog, orders, and payments.
+CampusKart is a private Android shopping app for authorized K. K. Wagh College staff. The [college demo guide](docs/COLLEGE_DEMO_HANDOVER.md) covers the staging build, demo accounts, live walkthrough and verification limits.
 
 This repository contains a **Flutter Android app** and a **Hono/Node.js API** integrated for Clerk session verification and Neon Postgres. The app includes server-owned role routing for staff, supplier, and administrator workspaces, protected catalog/cart/order flows, supplier fulfillment, administrator management, and in-app notifications. Clerk and Neon credentials must be configured before protected API and database readiness routes can work. The full screen list and implementation status are in [`docs/SCREENS.md`](docs/SCREENS.md).
 

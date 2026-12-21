@@ -9,16 +9,18 @@ class OrderPayment {
     required this.status,
     required this.onlineEnabled,
     required this.totalMinor,
+    bool? providerConfigured,
     this.orderStatus,
     this.collectedMinor = 0,
     this.awaitingCapture = false,
-  });
+  }) : providerConfigured = providerConfigured ?? onlineEnabled;
   final String? orderStatus;
   final int collectedMinor;
   final bool awaitingCapture;
   final String method;
   final String status;
   final bool onlineEnabled;
+  final bool providerConfigured;
   final int totalMinor;
   factory OrderPayment.fromJson(Map<String, dynamic> data) => OrderPayment(
     collectedMinor: (data['collectedMinor'] as num?)?.toInt() ?? 0,
@@ -27,6 +29,8 @@ class OrderPayment {
     method: data['method'] as String,
     status: data['status'] as String,
     onlineEnabled: data['onlineEnabled'] as bool,
+    providerConfigured:
+        data['providerConfigured'] as bool? ?? data['onlineEnabled'] as bool,
     totalMinor: (data['totalMinor'] as num).toInt(),
   );
 }
@@ -40,16 +44,33 @@ class PaymentCheckout {
   final String keyId;
   final String providerOrderId;
   final int amountMinor;
-  factory PaymentCheckout.fromJson(Map<String, dynamic> data) =>
-      data['currency'] == 'INR' && data['amountMinor'] is int
-      ? PaymentCheckout(
-          keyId: data['keyId'] as String,
-          providerOrderId: data['providerOrderId'] as String,
-          amountMinor: data['amountMinor'] as int,
-        )
-      : throw const CampusApiException(
-          'Invalid checkout amount or currency. Refresh payment status.',
-        );
+  factory PaymentCheckout.fromJson(Map<String, dynamic> data) {
+    final keyId = data['keyId'];
+    final providerOrderId = data['providerOrderId'];
+    final amountMinor = data['amountMinor'];
+    if (data['currency'] != 'INR' || amountMinor is! int || amountMinor < 100) {
+      throw const CampusApiException(
+        'Invalid checkout amount or currency. Refresh payment status.',
+      );
+    }
+    if (keyId is! String ||
+        !RegExp(r'^rzp_test_[A-Za-z0-9]+$').hasMatch(keyId)) {
+      throw const CampusApiException(
+        'Only test-mode online payments are supported.',
+      );
+    }
+    if (providerOrderId is! String ||
+        !RegExp(r'^order_[A-Za-z0-9]+$').hasMatch(providerOrderId)) {
+      throw const CampusApiException(
+        'Invalid payment order reference. Refresh payment status.',
+      );
+    }
+    return PaymentCheckout(
+      keyId: keyId,
+      providerOrderId: providerOrderId,
+      amountMinor: amountMinor,
+    );
+  }
 }
 
 class PaymentRepository {

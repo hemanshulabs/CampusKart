@@ -175,12 +175,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                 sliver: SliverGrid.builder(
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    crossAxisSpacing: 12,
-                    mainAxisSpacing: 12,
-                    childAspectRatio: 0.72,
-                  ),
+                  gridDelegate: productGridLayout(context),
                   itemCount: _sortedProducts.length,
                   itemBuilder: (context, index) => StaffProductGridCard(
                     product: _sortedProducts[index],
@@ -245,10 +240,8 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
     ),
   );
 
-  Widget _buildCategoryFilters() => Container(
-    color: KartColors.surface,
-    padding: const EdgeInsets.only(bottom: 10),
-    height: 52,
+  Widget _buildCategoryFilters() => SizedBox(
+    height: 44,
     child: ListView(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       scrollDirection: Axis.horizontal,
@@ -299,16 +292,22 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
         Semantics(
           label: 'Sort catalog products by',
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            height: 36,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
             decoration: BoxDecoration(
               color: KartColors.surface,
               borderRadius: BorderRadius.circular(KartRadii.pill),
-              border: Border.all(color: KartColors.line),
+              border: Border.all(color: KartColors.line, width: 0.85),
             ),
             child: DropdownButtonHideUnderline(
               child: DropdownButton<CatalogSort>(
                 value: _sort,
                 isDense: true,
+                icon: const Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  size: 18,
+                  color: KartColors.ink,
+                ),
                 style: const TextStyle(
                   fontFamily: 'CampusSans',
                   fontSize: 12.5,

@@ -176,36 +176,31 @@ class _ShoppingCartScreenState extends State<ShoppingCartScreen> {
         title:
             '${cart.items.length} item${cart.items.length == 1 ? '' : 's'} in your basket',
       ),
-      const SizedBox(height: 10),
-      const KartBanner(
-        tone: KartTone.warning,
-        message:
-            'Prices and availability are checked against the live catalog when you update your basket.',
-      ),
-      const SizedBox(height: 12),
-      ...cart.items.map(_buildCartItem),
+      const SizedBox(height: 8),
+      for (var i = 0; i < cart.items.length; i++) ...[
+        if (i > 0) const SizedBox(height: 12),
+        _buildCartItem(cart.items[i]),
+      ],
     ],
   );
 
   Widget _buildCartItem(CampusCartItem item) => KartCard(
-    margin: const EdgeInsets.only(bottom: 10),
-    padding: const EdgeInsets.all(12),
+    padding: const EdgeInsets.all(14),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          height: 68,
-          width: 68,
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            color: KartColors.subtle,
-            borderRadius: BorderRadius.circular(KartRadii.md),
-          ),
-          child: ProductImage(
-            imageUrl: item.imageUrl,
-            productName: item.name,
-            fit: BoxFit.cover,
-            iconSize: 28,
+        ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: SizedBox(
+            height: 68,
+            width: 68,
+            child: ProductImage(
+              imageUrl: item.imageUrl,
+              productName: item.name,
+              fit: BoxFit.contain,
+              iconSize: 28,
+              placeholderColor: KartColors.subtle,
+            ),
           ),
         ),
         const SizedBox(width: 12),
@@ -227,7 +222,7 @@ class _ShoppingCartScreenState extends State<ShoppingCartScreen> {
                   ),
                   IconButton(
                     tooltip: 'Remove item',
-                    visualDensity: VisualDensity.compact,
+
                     onPressed: _updating ? null : () => _removeItem(item),
                     icon: const Icon(
                       Icons.delete_outline_rounded,
@@ -242,23 +237,29 @@ class _ShoppingCartScreenState extends State<ShoppingCartScreen> {
                 style: const TextStyle(color: KartColors.muted, fontSize: 12),
               ),
               const SizedBox(height: 10),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    item.formattedLineTotal,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 15,
+              SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    Text(
+                      item.formattedLineTotal,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 15,
+                      ),
                     ),
-                  ),
-                  KartQuantityStepper(
-                    quantity: item.quantity,
-                    canIncrease: item.quantity < item.stockQuantity,
-                    enabled: !_updating,
-                    onChanged: (value) => _updateItem(item, value),
-                  ),
-                ],
+                    KartQuantityStepper(
+                      quantity: item.quantity,
+                      canIncrease: item.quantity < item.stockQuantity,
+                      enabled: !_updating,
+                      onChanged: (value) => _updateItem(item, value),
+                    ),
+                  ],
+                ),
               ),
               if (!item.available)
                 const Padding(
@@ -301,7 +302,14 @@ class _ShoppingCartScreenState extends State<ShoppingCartScreen> {
                     MaterialPageRoute(builder: (_) => const CheckoutScreen()),
                   )
                 : null,
-            child: const Text('Continue to checkout'),
+            child: const Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Flexible(child: Text('Continue to checkout')),
+                SizedBox(width: 8),
+                Icon(Icons.arrow_forward_rounded, size: 18),
+              ],
+            ),
           ),
         ),
       ],

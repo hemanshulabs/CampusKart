@@ -19,7 +19,10 @@ enum CheckoutFailure implements Exception {
 class RazorpayCheckout {
   Razorpay? _sdk;
   Completer<PaymentReceipt>? _pending;
-  Future<PaymentReceipt> open(PaymentCheckout checkout) {
+  Future<PaymentReceipt> open(
+    PaymentCheckout checkout, {
+    String? orderReference,
+  }) {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
       throw StateError(
         'CampusKart payment checkout is supported on Android only.',
@@ -70,7 +73,10 @@ class RazorpayCheckout {
           'amount': checkout.amountMinor,
           'currency': 'INR',
           'name': 'CampusKart',
-          'description': 'College demo — test payment',
+          'description':
+              orderReference != null && orderReference.trim().isNotEmpty
+              ? 'Order #${orderReference.trim()} — test payment'
+              : 'College demo — test payment',
         });
       },
       (error, stack) {

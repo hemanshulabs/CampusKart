@@ -8,14 +8,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _CartRepository extends StaffCartRepository {
-  _CartRepository({this.failure});
+  _CartRepository({
+    this.failure,
+    this.cart = const CampusCart(items: [], subtotalMinor: 0),
+  });
+  final CampusCart cart;
 
   final Object? failure;
 
   @override
   Future<CampusCart> get(String sessionToken) async {
     if (failure != null) throw failure!;
-    return const CampusCart(items: [], subtotalMinor: 0);
+    return cart;
   }
 }
 
@@ -29,6 +33,37 @@ Widget _screen(StaffCartRepository repository) {
 }
 
 void main() {
+  testWidgets('narrow basket fits a long product name, quantity and total', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 760);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const item = CampusCartItem(
+      productId: 'fixture',
+      name: 'A4 ruled notebook with a reinforced cover',
+      categoryName: 'Office supplies',
+      priceMinor: 125000,
+      unit: 'each',
+      stockQuantity: 20,
+      quantity: 10,
+      available: true,
+    );
+    await tester.pumpWidget(
+      _screen(
+        _CartRepository(
+          cart: const CampusCart(items: [item], subtotalMinor: 1250000),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(item.name), findsOneWidget);
+    expect(find.text(item.formattedLineTotal), findsNWidgets(2));
+    expect(find.byTooltip('Increase quantity'), findsOneWidget);
+    expect(find.text('Continue to checkout'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('shopping cart renders the empty basket state', (tester) async {
     await tester.pumpWidget(_screen(_CartRepository()));
     await tester.pumpAndSettle();

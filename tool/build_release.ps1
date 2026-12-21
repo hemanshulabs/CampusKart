@@ -1,5 +1,5 @@
 param(
-  [string]$ApiBaseUrl = 'https://campuskart-api-staging.campuskart7.workers.dev/api/v1',
+  [string]$ApiBaseUrl = 'https://campuskart-api-staging.campuskart-api.workers.dev/api/v1',
   [string]$BuildName = '1.0.0',
   [int]$BuildNumber = 2
 )

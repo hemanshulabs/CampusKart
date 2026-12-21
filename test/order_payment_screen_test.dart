@@ -27,6 +27,7 @@ class FakeRepository extends PaymentRepository {
   Object? loadError;
   Object? verifyError;
   int checkouts = 0;
+  int syncs = 0;
   int verifications = 0;
   @override
   Future<OrderPayment> get(String token, String id) async {
@@ -35,7 +36,11 @@ class FakeRepository extends PaymentRepository {
   }
 
   @override
-  Future<OrderPayment> sync(String token, String id) async => payment;
+  Future<OrderPayment> sync(String token, String id) async {
+    syncs++;
+    return payment;
+  }
+
   @override
   Future<PaymentCheckout> checkout(String token, String id) async {
     checkouts++;
@@ -66,10 +71,18 @@ class FakeRepository extends PaymentRepository {
 
 class FakeGateway extends RazorpayCheckout {
   Completer<PaymentReceipt>? receipt;
+  String? lastOrderReference;
   @override
-  Future<PaymentReceipt> open(PaymentCheckout checkout) async => receipt == null
-      ? const PaymentReceipt('pay_fixture', 'signature')
-      : receipt!.future;
+  Future<PaymentReceipt> open(
+    PaymentCheckout checkout, {
+    String? orderReference,
+  }) async {
+    lastOrderReference = orderReference;
+    return receipt == null
+        ? const PaymentReceipt('pay_fixture', 'signature')
+        : receipt!.future;
+  }
+
   @override
   void dispose() {}
 }
@@ -84,6 +97,61 @@ Widget screen(FakeRepository repository, FakeGateway gateway) => MaterialApp(
 );
 
 void main() {
+  testWidgets(
+    'partial collection shows the verified balance and updated total',
+    (tester) async {
+      final repository = FakeRepository()
+        ..payment = const OrderPayment(
+          method: 'pay_at_pickup',
+          status: 'pending',
+          orderStatus: 'ready',
+          onlineEnabled: false,
+          providerConfigured: true,
+          totalMinor: 8500,
+          collectedMinor: 6000,
+        );
+      await tester.pumpWidget(screen(repository, FakeGateway()));
+      await tester.pumpAndSettle();
+      expect(find.text('\u20b985.00'), findsOneWidget);
+      expect(find.textContaining('\u20b925.00 remaining'), findsOneWidget);
+      expect(find.text(order.formattedTotal), findsNothing);
+      expect(find.textContaining('Pay online'), findsNothing);
+    },
+  );
+  testWidgets('started fulfillment does not imply missing test credentials', (
+    tester,
+  ) async {
+    final repository = FakeRepository()
+      ..payment = const OrderPayment(
+        method: 'pay_at_pickup',
+        orderStatus: 'placed',
+        status: 'pending',
+        onlineEnabled: false,
+        providerConfigured: true,
+        totalMinor: 12500,
+      );
+    await tester.pumpWidget(screen(repository, FakeGateway()));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('not configured'), findsNothing);
+    expect(find.textContaining('Pay online'), findsNothing);
+    expect(find.text('Pay at pickup.'), findsOneWidget);
+  });
+  testWidgets('rejected orders never prompt collection', (tester) async {
+    final repository = FakeRepository()
+      ..payment = const OrderPayment(
+        method: 'pay_at_pickup',
+        orderStatus: 'rejected',
+        status: 'pending',
+        onlineEnabled: false,
+        providerConfigured: true,
+        totalMinor: 0,
+      );
+    await tester.pumpWidget(screen(repository, FakeGateway()));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('No payment is due'), findsOneWidget);
+    expect(find.text('Pay at pickup.'), findsNothing);
+  });
+
   testWidgets('a cancelled checkout requires refresh before retry', (
     tester,
   ) async {
@@ -239,4 +307,25 @@ void main() {
     expect(find.text('Payment status: PENDING'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'sync still runs after fulfillment starts when provider is configured',
+    (tester) async {
+      final repository = FakeRepository()
+        ..payment = OrderPayment.fromJson({
+          'method': 'razorpay',
+          'orderStatus': 'cancelled',
+          'status': 'paid',
+          'onlineEnabled': false,
+          'providerConfigured': true,
+          'totalMinor': 12500,
+        });
+      await tester.pumpWidget(screen(repository, FakeGateway()));
+      await tester.pumpAndSettle();
+
+      expect(repository.syncs, 1);
+      expect(find.text('Payment status: PAID'), findsOneWidget);
+      expect(find.text('Pay online — test mode'), findsNothing);
+    },
+  );
 }

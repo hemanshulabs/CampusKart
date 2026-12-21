@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:campus_kart/core/auth/campus_account.dart';
 import 'package:campus_kart/core/auth/campus_api_client.dart';
 import 'package:campus_kart/core/notifications/campus_notification.dart';
@@ -52,6 +54,39 @@ class _FakeNotificationApiClient extends CampusApiClient {
 }
 
 void main() {
+  test('cold start timeout retries once with a fresh session token', () async {
+    final client = _FakeAccountApiClient();
+    final repository = CampusAccountRepository(apiClient: client);
+    var attempts = 0;
+    final account = await repository.restore(() async {
+      if (++attempts == 1) throw TimeoutException('cold start');
+      return 'refreshed-token';
+    });
+    expect(attempts, 2);
+    expect(client.seenToken, 'refreshed-token');
+    expect(account.role, CampusRole.staff);
+  });
+
+  test('restore stops after two timeouts and immediately on denial', () async {
+    final repository = CampusAccountRepository(
+      apiClient: _FakeAccountApiClient(),
+    );
+    for (final error in [
+      TimeoutException('offline'),
+      const CampusApiException('denied', statusCode: 403),
+      const CampusApiException('expired', statusCode: 401),
+    ]) {
+      var calls = 0;
+      await expectLater(
+        repository.restore(() async {
+          calls++;
+          throw error;
+        }),
+        throwsA(same(error)),
+      );
+      expect(calls, error is TimeoutException ? 2 : 1);
+    }
+  });
   for (final code in [401, 403, 503]) {
     testWidgets(
       'profile handles status $code without showing stale account data',
