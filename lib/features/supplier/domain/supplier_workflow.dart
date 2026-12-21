@@ -1,6 +1,8 @@
 /// The supplier UI only offers these transitions; the server still authorizes
 /// the supplier, verifies item assignment, and validates the current state.
 String? nextSupplierOrderStatus(String status) => switch (status) {
+  'placed' => 'accepted',
+  'ready' => 'completed',
   'accepted' => 'preparing',
   'preparing' => 'ready',
   _ => null,

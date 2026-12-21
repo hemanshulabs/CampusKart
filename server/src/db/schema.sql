@@ -194,3 +194,43 @@ CREATE INDEX IF NOT EXISTS support_requests_user_idx
 
 CREATE INDEX IF NOT EXISTS support_requests_status_idx
   ON support_requests (status, created_at DESC);
+
+-- Historical orders have no reliable scheduled date. Leave those values unknown.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS pickup_date DATE;
+ALTER TABLE support_requests ADD COLUMN IF NOT EXISTS resolution TEXT
+  CHECK (char_length(resolution) BETWEEN 5 AND 1000);
+ALTER TABLE support_requests ADD COLUMN IF NOT EXISTS resolved_at TIMESTAMPTZ;
+
+ALTER TABLE orders DROP CONSTRAINT IF EXISTS orders_status_check;
+ALTER TABLE orders ADD CONSTRAINT orders_status_check CHECK (status IN ('placed','accepted','preparing','ready','completed','cancelled','rejected'));
+ALTER TABLE order_status_events DROP CONSTRAINT IF EXISTS order_status_events_to_status_check;
+ALTER TABLE order_status_events ADD CONSTRAINT order_status_events_to_status_check CHECK (to_status IN ('placed','accepted','preparing','ready','completed','cancelled','rejected'));
+ALTER TABLE order_status_events ADD COLUMN IF NOT EXISTS supplier_id TEXT;
+
+CREATE TABLE IF NOT EXISTS order_fulfillments (
+  order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  supplier_id TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('placed','accepted','preparing','ready','completed','cancelled','rejected')),
+  subtotal_minor INTEGER NOT NULL CHECK (subtotal_minor >= 0),
+  collected_minor INTEGER NOT NULL DEFAULT 0 CHECK (collected_minor BETWEEN 0 AND subtotal_minor),
+  actor_id TEXT REFERENCES campus_accounts(clerk_user_id),
+  reason TEXT,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY(order_id,supplier_id)
+);
+CREATE INDEX IF NOT EXISTS supplier_fulfillment_idx ON order_fulfillments(supplier_id,updated_at DESC);
+INSERT INTO order_fulfillments(order_id,supplier_id,status,subtotal_minor,updated_at)
+  SELECT o.id,i.supplier_id,o.status,sum(i.quantity*i.unit_price_minor),o.updated_at
+  FROM orders o JOIN order_items i ON i.order_id=o.id
+  GROUP BY o.id,i.supplier_id ON CONFLICT DO NOTHING;
+
+CREATE OR REPLACE VIEW campus_order_progress AS
+SELECT f.order_id, f.supplier_id, f.status, f.subtotal_minor, f.updated_at,
+  jsonb_build_object('supplierId',f.supplier_id,'name',coalesce(s.name,'Supplier'),
+    'status',f.status,'subtotalMinor',f.subtotal_minor,'collectedMinor',f.collected_minor,
+    'updatedAt',f.updated_at,'actorRole',a.role,
+    'reason',CASE WHEN f.status IN ('rejected','cancelled') THEN f.reason END,
+    'items',(SELECT string_agg(i.product_name||' x '||i.quantity||' (Rs '||round(i.unit_price_minor::numeric*i.quantity/100,2)||')',', ' ORDER BY i.product_name)
+      FROM order_items i WHERE i.order_id=f.order_id AND i.supplier_id=f.supplier_id)) AS detail
+FROM order_fulfillments f LEFT JOIN supplier_organizations s ON s.id=f.supplier_id
+LEFT JOIN campus_accounts a ON a.clerk_user_id=f.actor_id;

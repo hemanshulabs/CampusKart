@@ -7,6 +7,8 @@ class CampusSupportRequest {
     required this.message,
     required this.status,
     required this.createdAt,
+    this.resolution,
+    this.resolvedAt,
   });
 
   final String reference;
@@ -16,6 +18,8 @@ class CampusSupportRequest {
   final String message;
   final String status;
   final DateTime createdAt;
+  final String? resolution;
+  final DateTime? resolvedAt;
 
   factory CampusSupportRequest.fromJson(Map<String, dynamic> json) =>
       CampusSupportRequest(
@@ -25,6 +29,8 @@ class CampusSupportRequest {
         issueType: json['issueType'] as String,
         message: json['message'] as String,
         status: json['status'] as String,
+        resolution: json['resolution'] as String?,
+        resolvedAt: DateTime.tryParse(json['resolvedAt'] as String? ?? ''),
         createdAt: DateTime.parse(json['createdAt'] as String),
       );
 }

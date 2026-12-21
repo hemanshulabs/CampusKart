@@ -5,9 +5,11 @@ import 'package:flutter/material.dart';
 
 import '../core/config/app_theme.dart';
 import '../core/config/runtime_config.dart';
+import '../core/notifications/push_session_scope.dart';
 import '../features/auth/access_information_screen.dart';
 import '../features/auth/get_started_screen.dart';
 import '../features/auth/splash_screen.dart';
+import '../features/home/notifications_screen.dart';
 import '../features/auth/authenticated_session_gate.dart';
 
 class CampusKartApp extends StatefulWidget {
@@ -23,6 +25,22 @@ class MyApp extends CampusKartApp {
 }
 
 class _CampusKartAppState extends State<CampusKartApp> {
+  final _navigator = GlobalKey<NavigatorState>();
+  bool _openingInbox = false;
+
+  Future<void> _openInbox() async {
+    final navigator = _navigator.currentState;
+    if (navigator == null || _openingInbox) return;
+    _openingInbox = true;
+    try {
+      await navigator.push(
+        MaterialPageRoute<void>(builder: (_) => const NotificationsScreen()),
+      );
+    } finally {
+      _openingInbox = false;
+    }
+  }
+
   bool _showSplash = true;
   Timer? _splashTimer;
 
@@ -43,9 +61,14 @@ class _CampusKartAppState extends State<CampusKartApp> {
   @override
   Widget build(BuildContext context) {
     final materialApp = MaterialApp(
+      navigatorKey: _navigator,
       title: 'CampusKart',
       debugShowCheckedModeBanner: false,
       theme: buildCampusKartTheme(),
+      builder: (context, child) => PushSessionScope(
+        openInbox: _openInbox,
+        child: child ?? const SizedBox.shrink(),
+      ),
       home: AnimatedSwitcher(
         duration: const Duration(milliseconds: 350),
         child: _showSplash
@@ -72,9 +95,14 @@ class _CampusKartAppState extends State<CampusKartApp> {
     return ClerkAuth(
       config: ClerkAuthConfig(
         publishableKey: RuntimeConfig.clerkPublishableKey,
-        // Keep the CampusKart splash visible while Clerk initializes instead
-        // of replacing the whole app with the SDK's indefinite spinner.
-        loading: materialApp,
+        // Clerk does not install its inherited auth data until initialization
+        // completes. Its loading tree must never contain ClerkAuthBuilder.
+        loading: MaterialApp(
+          title: 'CampusKart',
+          debugShowCheckedModeBanner: false,
+          theme: buildCampusKartTheme(),
+          home: const SplashScreen(),
+        ),
         httpConnectionTimeout: const Duration(seconds: 5),
       ),
       child: materialApp,

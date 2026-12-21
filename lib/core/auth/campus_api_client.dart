@@ -896,6 +896,8 @@ class CampusApiClient {
     String orderId,
     String status, {
     String? reason,
+    String? supplierId,
+    bool collected = false,
   }) async {
     final response = await _client.patch(
       Uri.parse('${RuntimeConfig.apiBaseUrl}/orders/$orderId/status'),
@@ -904,7 +906,12 @@ class CampusApiClient {
         'Accept': 'application/json',
         'Content-Type': 'application/json',
       },
-      body: jsonEncode({'status': status, 'reason': reason}),
+      body: jsonEncode({
+        'status': status,
+        'reason': reason,
+        'supplierId': ?supplierId,
+        if (collected) 'collected': true,
+      }),
     );
     final body = response.body.isEmpty
         ? const <String, dynamic>{}

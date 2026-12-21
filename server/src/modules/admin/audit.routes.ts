@@ -14,7 +14,7 @@ auditAdminRoutes.use('*', requireCampusRole('administrator'));
 
 type AuditRow = {
   id: string;
-  source: 'access' | 'catalog' | 'order';
+  source: 'access' | 'catalog' | 'order' | 'payment' | 'support';
   actor_clerk_user_id: string;
   actor_display_name: string | null;
   entity_type: string;
@@ -67,7 +67,7 @@ auditAdminRoutes.get('/', async (context) => {
 
   const result = await queryDatabase<AuditRow>(databaseUrl, `
     WITH audit_events AS (
-      SELECT e.id, 'access'::text AS source, e.actor_clerk_user_id, a.display_name AS actor_display_name,
+      SELECT e.id, CASE WHEN e.entity_type = 'support_request' THEN 'support' ELSE 'access' END AS source, e.actor_clerk_user_id, a.display_name AS actor_display_name,
              e.entity_type, e.entity_id, e.action, e.reason, e.changed_fields, e.created_at
       FROM access_audit_events e
       LEFT JOIN campus_accounts a ON a.clerk_user_id = e.actor_clerk_user_id
@@ -82,6 +82,13 @@ auditAdminRoutes.get('/', async (context) => {
              jsonb_build_object('fromStatus', e.from_status, 'toStatus', e.to_status), e.created_at
       FROM order_status_events e
       LEFT JOIN campus_accounts a ON a.clerk_user_id = e.actor_clerk_user_id
+      UNION ALL
+      SELECT e.payment_id || ':' || e.status, 'payment'::text,
+             'provider:razorpay-test'::text, 'Razorpay test provider'::text,
+             'payment_record'::text, e.order_id, 'provider_payment_verified'::text,
+             'Verified via Razorpay test API'::text,
+             jsonb_build_object('status', e.status, 'providerPaymentId', e.payment_id), e.verified_at
+      FROM provider_payment_events e
     )
     SELECT * FROM audit_events
     WHERE ($1 = 'all' OR source = $1)

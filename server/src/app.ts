@@ -14,6 +14,7 @@ import { paymentAdminRoutes } from './modules/admin/payment.routes.js';
 import { auditAdminRoutes } from './modules/admin/audit.routes.js';
 import { supportRoutes, supportAdminRoutes } from './modules/support/support.routes.js';
 import type { AppEnv } from './types.js';
+import { paymentRoutes, paymentWebhookRoutes } from './modules/payments/payment.routes.js';
 
 export const app = new Hono<AppEnv>().basePath('/api/v1');
 
@@ -26,6 +27,8 @@ app.route('/registration', registrationRoutes);
 app.route('/catalog', catalogRoutes);
 app.route('/cart', cartRoutes);
 app.route('/orders', orderRoutes);
+app.route('/payments', paymentRoutes);
+app.route('/webhooks/razorpay', paymentWebhookRoutes);
 app.route('/supplier/products', productRoutes);
 app.route('/admin/catalog', catalogAdminRoutes);
 app.route('/notifications', notificationRoutes);

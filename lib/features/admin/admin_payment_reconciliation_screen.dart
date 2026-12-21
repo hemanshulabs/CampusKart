@@ -82,6 +82,16 @@ class _AdminPaymentReconciliationScreenState
   }
 
   Future<void> _edit(CampusReconciliationPayment record) async {
+    if (record.method == 'razorpay') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Razorpay test payment: use the provider dashboard for refunds, then refresh payment status.',
+          ),
+        ),
+      );
+      return;
+    }
     if (_loading || _editing || _error != null) return;
     setState(() => _editing = true);
     try {
@@ -219,14 +229,20 @@ class _AdminPaymentReconciliationScreenState
         style: const TextStyle(fontWeight: FontWeight.w800),
       ),
       subtitle: Text(
-        '${record.formattedTotal} • ${record.reference?.isNotEmpty == true ? record.reference : 'No reference'}',
+        '${record.formattedTotal} • ${record.reference?.isNotEmpty == true ? record.reference : 'No reference'}'
+        "${record.method == 'razorpay' && record.status == 'paid' && record.orderStatus == 'cancelled' ? '\nRefund review required' : ''}",
       ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           _chip(record.status),
           const SizedBox(width: 4),
-          const Icon(Icons.edit_outlined, size: 18),
+          Icon(
+            record.method == 'razorpay'
+                ? Icons.verified_outlined
+                : Icons.edit_outlined,
+            size: 18,
+          ),
         ],
       ),
       onTap: _editing ? null : () => _edit(record),

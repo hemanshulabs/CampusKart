@@ -5,8 +5,8 @@ CampusKart uses Clerk for identity and the Hono/Neon server for CampusKart autho
 ## Server
 
 1. Copy `server/.env.example` to `server/.env` and set the Clerk values and pooled Neon `DATABASE_URL`. Never commit `server/.env`.
-2. Apply [`server/src/db/schema.sql`](../server/src/db/schema.sql) to the Neon database.
-3. Insert approved accounts through an administrator-controlled process. Example shape:
+2. From `server/`, run `npm run db:migrate` against the approved Neon target. This atomically applies the base schema plus order/payment functions and optional payment/push tables; applying only `schema.sql` is insufficient.
+3. Staff/suppliers register and verify email inside the app, request pending access, then receive administrator approval. The initial administrator must be provisioned through an owner-controlled process; administrator registration is not public. Bootstrap example shape:
 
 ```sql
 INSERT INTO campus_accounts (clerk_user_id, role, status, display_name)
@@ -36,6 +36,8 @@ Use `-ApiBaseUrl http://127.0.0.1:3000/api/v1` for a desktop target. Android emu
 The app signs in with Clerk, obtains a refreshed session token, calls `/api/v1/me`, and opens the workspace returned for an active server-approved `staff`, `supplier`, or `administrator` account. No Clerk secret or Neon connection string belongs in Flutter.
 
 ## Verification boundary
+
+For a debug build with a Clerk test key, optionally supply `DEMO_STAFF_EMAIL`, `DEMO_SUPPLIER_EMAIL` and `DEMO_ADMIN_EMAIL` using a local `--dart-define-from-file` JSON file. These addresses are visible in the APK. Only use demo addresses. Never include passwords, service keys or tokens. The email field accepts `staff`, `supplier`, `admin` or those names followed by `@demo.test` when configured. Full Clerk addresses still work. Clerk verifies the password and any required email code. The server determines access and roles.
 
 Without real Clerk instance configuration, authorized-party configuration, Neon credentials, and an approved account row, local builds can verify code paths only. They cannot prove a real authenticated sign-in or production authorization decision.
 

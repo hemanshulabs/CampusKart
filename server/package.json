@@ -11,6 +11,8 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/index.js",
     "test": "tsx --test --test-concurrency=1 test/*.test.ts",
+    "push:check": "tsx scripts/check-push.ts",
+    "payments:check": "tsx scripts/check-test-payments.ts",
     "db:migrate": "tsx src/db/migrate.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "worker:dev": "wrangler dev",
@@ -20,7 +22,7 @@
     "worker:deploy:production": "wrangler deploy --env production"
   },
   "dependencies": {
-    "@clerk/backend": "^3.22.0",
+    "@clerk/backend": "^3.41.0",
     "@hono/node-server": "^1.19.11",
     "@neondatabase/serverless": "^1.2.0",
     "dotenv": "^18.0.5",

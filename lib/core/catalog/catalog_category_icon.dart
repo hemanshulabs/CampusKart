@@ -10,7 +10,7 @@ IconData catalogCategoryIcon(String categoryName) {
     case 'vegetables':
       return Icons.eco_outlined;
     case 'fruits':
-      return Icons.local_florist_outlined;
+      return Icons.apple_outlined;
     case 'groceries':
       return Icons.shopping_bag_outlined;
     case 'beverages':

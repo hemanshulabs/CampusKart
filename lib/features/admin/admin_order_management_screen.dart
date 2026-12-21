@@ -1,3 +1,5 @@
+import '../../core/orders/order_progress.dart';
+import '../../core/auth/campus_api_client.dart';
 import 'package:clerk_flutter/clerk_flutter.dart';
 import 'package:flutter/material.dart';
 
@@ -23,8 +25,8 @@ class AdminOrderManagementScreen extends StatefulWidget {
       _AdminOrderManagementScreenState();
 }
 
-class _AdminOrderManagementScreenState
-    extends State<AdminOrderManagementScreen> {
+class _AdminOrderManagementScreenState extends State<AdminOrderManagementScreen>
+    with OrderUpdates<AdminOrderManagementScreen> {
   late final AdminOrderRepository _repository;
   bool _fetching = false;
   bool _working = false;
@@ -41,6 +43,7 @@ class _AdminOrderManagementScreenState
   @override
   void initState() {
     super.initState();
+    watchOrders(() => _load(silent: true));
     _repository = widget.repository ?? AdminOrderRepository();
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
@@ -62,13 +65,16 @@ class _AdminOrderManagementScreenState
     return '${value.year.toString().padLeft(4, '0')}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool silent = false}) async {
     if (!mounted || _fetching || _working) return;
+    if (silent && (_loading || _error != null)) return;
     _fetching = true;
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+    if (!silent) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       final orders = await _repository.list(
         await _token(),
@@ -78,12 +84,14 @@ class _AdminOrderManagementScreenState
         to: _dateValue(_to),
         issue: _exceptionsOnly ? 'cancelled' : null,
       );
-      if (!mounted) return;
+      if (!mounted || (silent && _working)) return;
+      if (silent) announceChanges(_orders, orders);
       setState(() {
         _orders = orders;
         _loading = false;
       });
     } catch (error) {
+      if (silent && error is! CampusApiException) return;
       if (!mounted) return;
       setState(() {
         _loading = false;
@@ -113,6 +121,56 @@ class _AdminOrderManagementScreenState
       });
       _load();
     }
+  }
+
+  Widget _overrideButton(CampusOrder order, OrderPortion part) {
+    final next = nextAdminOrderStatus(part.status);
+    if (next == null) return const SizedBox.shrink();
+    return PopupMenuButton<String>(
+      enabled: !_working,
+      tooltip: 'Override supplier status',
+      itemBuilder: (_) => [
+        PopupMenuItem(value: next, child: Text('Move to ${_label(next)}')),
+        const PopupMenuItem(
+          value: 'cancelled',
+          child: Text('Cancel these items'),
+        ),
+      ],
+      onSelected: (status) async {
+        if (_working) return;
+        setState(() => _working = true);
+        CampusOrder? updated;
+        try {
+          updated = await showDialog<CampusOrder>(
+            context: context,
+            barrierDismissible: false,
+            builder: (_) => AdminAuditedActionDialog<CampusOrder>(
+              title: status == 'completed' && order.needsCash
+                  ? 'Confirm ${part.amount} received and items collected from ${part.name}?'
+                  : 'Override ${part.name} to ${_label(status)}?',
+              actionLabel: 'Confirm override',
+              submit: (_, reason) async => _repository.overridePortion(
+                await _token(),
+                order,
+                part,
+                status,
+                reason,
+              ),
+            ),
+          );
+        } finally {
+          if (mounted) setState(() => _working = false);
+        }
+        if (mounted && updated != null) await _load();
+      },
+      child: const Padding(
+        padding: EdgeInsets.symmetric(vertical: 10),
+        child: Text(
+          'Admin override',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
+      ),
+    );
   }
 
   Future<void> _advance(CampusOrder order) async {
@@ -313,7 +371,7 @@ class _AdminOrderManagementScreenState
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Cancellation exceptions'),
                   subtitle: const Text(
-                    'Show orders cancelled and needing follow-up.',
+                    'Include supplier rejections and cancellations.',
                   ),
                   value: _exceptionsOnly,
                   onChanged: _working
@@ -396,6 +454,7 @@ class _AdminOrderManagementScreenState
                 'ready',
                 'completed',
                 'cancelled',
+                'rejected',
               ]
               .map(
                 (status) => Padding(
@@ -439,12 +498,14 @@ class _AdminOrderManagementScreenState
 
   Widget _orderCard(CampusOrder order) {
     final busy = _busyId == order.id;
-    final canAdvance = const [
-      'placed',
-      'accepted',
-      'preparing',
-      'ready',
-    ].contains(order.status);
+    final canAdvance =
+        order.portions.isEmpty &&
+        const [
+          'placed',
+          'accepted',
+          'preparing',
+          'ready',
+        ].contains(order.status);
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -471,10 +532,15 @@ class _AdminOrderManagementScreenState
           ),
           const SizedBox(height: 6),
           Text(
-            '${order.pickupLocation} • ${order.pickupWindow}',
+            '${order.pickupLocation} • ${order.pickupSchedule}',
             style: const TextStyle(color: KartColors.muted, fontSize: 13),
           ),
           const SizedBox(height: 4),
+          OrderProgress(
+            order,
+            showActor: true,
+            overrideAction: (part) => _overrideButton(order, part),
+          ),
           Text(
             order.formattedTotal,
             style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),

@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _Repository extends OrderSupportRepository {
+  List<CampusSupportRequest> requests = const [];
   Object? loadFailure;
   bool failSubmit = false;
   int submissions = 0;
@@ -29,7 +30,7 @@ class _Repository extends OrderSupportRepository {
           createdAt: DateTime.utc(2026, 10, 6),
         ),
       ],
-      requests: const [],
+      requests: requests,
     );
   }
 
@@ -65,6 +66,40 @@ Widget _screen(_Repository repository) => MaterialApp(
 );
 
 void main() {
+  testWidgets('refresh shows staff the confirmed resolution', (tester) async {
+    final repository = _Repository();
+    await tester.pumpWidget(_screen(repository));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('No support requests yet.'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('No support requests yet.'), findsOneWidget);
+    repository.requests = [
+      CampusSupportRequest.fromJson({
+        'reference': 'SUP-001',
+        'orderId': 'order-1',
+        'orderReference': 'CK-001',
+        'issueType': 'missing_item',
+        'message': 'One item is missing.',
+        'status': 'resolved',
+        'resolution': 'Replaced at pickup.',
+        'createdAt': '2026-12-18T12:00:00Z',
+        'resolvedAt': '2026-12-18T13:00:00Z',
+      }),
+    ];
+    await tester.tap(find.byTooltip('Refresh support'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('resolved'),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('resolved'), findsOneWidget);
+    expect(find.text('Resolution: Replaced at pickup.'), findsOneWidget);
+  });
+
   testWidgets('support load can recover after connection loss', (tester) async {
     final repository = _Repository()
       ..loadFailure = const SocketException('offline');
@@ -123,7 +158,21 @@ void main() {
       await tester.pumpAndSettle();
       expect(repository.submissions, 2);
       expect(find.text('Request Submitted'), findsOneWidget);
-      expect(find.textContaining('SUP-001'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.textContaining('SUP-001'),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('SUP-001'),
+        100,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('open'), findsOneWidget);
     },
   );
 

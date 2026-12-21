@@ -30,6 +30,8 @@ class _FakeAdminOrderApiClient extends CampusApiClient {
     String orderId,
     String status, {
     String? reason,
+    String? supplierId,
+    bool collected = false,
   }) async {
     updatedStatus = status;
     updatedReason = reason;

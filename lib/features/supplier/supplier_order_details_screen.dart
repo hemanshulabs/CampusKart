@@ -1,3 +1,4 @@
+import 'supplier_order_actions.dart';
 import 'package:clerk_flutter/clerk_flutter.dart';
 import 'package:flutter/material.dart';
 
@@ -86,15 +87,23 @@ class _SupplierOrderDetailsScreenState
     }
   }
 
-  Future<void> _advanceOrder() async {
+  Future<void> _advanceOrder({bool reject = false}) async {
     final order = _order;
     if (order == null || _saving || _loading || _error != null) return;
-    final next = nextSupplierOrderStatus(order.status);
+    final next = reject ? 'rejected' : nextSupplierOrderStatus(order.status);
     if (next == null) return;
 
     setState(() => _saving = true);
     try {
-      final updated = await _repository.advanceOrder(await _token(), order);
+      if (order.status == 'ready' && !await confirmPickup(context, order)) {
+        return;
+      }
+      if (!mounted) return;
+      final reason = reject ? await rejectionReason(context) : null;
+      if (!mounted || (reject && reason == null)) return;
+      final updated = reject
+          ? await _repository.reject(await _token(), order, reason!)
+          : await _repository.advanceOrder(await _token(), order);
       if (!mounted) return;
       setState(() {
         _order = updated;
@@ -178,6 +187,15 @@ class _SupplierOrderDetailsScreenState
                   ...order.items.map(_itemCard),
                   const SizedBox(height: 16),
                   _pickupCard(order),
+                  for (final part in order.portions)
+                    if (part.reason != null) Text(part.reason!),
+                  if (order.status == 'placed')
+                    OutlinedButton(
+                      onPressed: _saving
+                          ? null
+                          : () => _advanceOrder(reject: true),
+                      child: const Text('Reject order'),
+                    ),
                   if (nextSupplierOrderStatus(order.status)
                       case final next?) ...[
                     const SizedBox(height: 20),
@@ -194,7 +212,9 @@ class _SupplierOrderDetailsScreenState
                             )
                           : const Icon(Icons.arrow_forward_rounded),
                       label: Text(
-                        _saving ? 'Updating order...' : 'Mark ${_label(next)}',
+                        _saving
+                            ? 'Updating order...'
+                            : supplierAction(next, _label(next)),
                       ),
                     ),
                   ],
@@ -364,7 +384,7 @@ class _SupplierOrderDetailsScreenState
               const SizedBox(height: 4),
               Text(order.pickupLocation),
               Text(
-                order.pickupWindow,
+                order.pickupSchedule,
                 style: const TextStyle(color: KartColors.muted),
               ),
             ],

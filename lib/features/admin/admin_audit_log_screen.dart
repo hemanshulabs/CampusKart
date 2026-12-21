@@ -212,7 +212,7 @@ class _AdminAuditLogScreenState extends State<AdminAuditLogScreen> {
         ),
         SizedBox(height: 6),
         Text(
-          'Read-only records of access, catalog, order, and payment actions.',
+          'Read-only records of access, catalog, order, payment and support actions.',
           style: TextStyle(color: Colors.white70),
         ),
       ],
@@ -244,6 +244,8 @@ class _AdminAuditLogScreenState extends State<AdminAuditLogScreen> {
                 ('access', 'Access'),
                 ('catalog', 'Catalog'),
                 ('order', 'Orders'),
+                ('payment', 'Payments'),
+                ('support', 'Support'),
               ]
               .map(
                 (filter) => Padding(
@@ -378,6 +380,8 @@ class _AdminAuditLogScreenState extends State<AdminAuditLogScreen> {
   IconData _sourceIcon(String source) => switch (source) {
     'catalog' => Icons.inventory_2_outlined,
     'order' => Icons.receipt_long_outlined,
+    'support' => Icons.support_agent_rounded,
+    'payment' => Icons.verified_outlined,
     _ => Icons.admin_panel_settings_outlined,
   };
 

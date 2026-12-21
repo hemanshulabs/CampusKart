@@ -1,4 +1,4 @@
-import { Hono } from 'hono';
+import { Hono, type MiddlewareHandler } from 'hono';
 import { queryDatabase } from '../../db/pool.js';
 import type { AppEnv } from '../../types.js';
 import { runtimeValue } from '../../types.js';
@@ -16,7 +16,8 @@ type SupportRow = {
   message: string;
   status: string;
   created_at: string;
-  clerk_user_id?: string;
+  resolution?: string | null;
+  resolved_at?: string | null;
 };
 
 function supportResponse(row: SupportRow) {
@@ -29,7 +30,8 @@ function supportResponse(row: SupportRow) {
     message: row.message,
     status: row.status,
     createdAt: row.created_at,
-    ...(row.clerk_user_id ? { clerkUserId: row.clerk_user_id } : {}),
+    resolution: row.resolution ?? null,
+    resolvedAt: row.resolved_at ?? null,
   };
 }
 
@@ -43,7 +45,7 @@ supportRoutes.get('/', async (context) => {
   if (!databaseUrl) return context.json({ error: 'Database is not configured' }, 503);
   const result = await queryDatabase<SupportRow>(databaseUrl, `
     SELECT sr.id, sr.reference, sr.order_id, o.order_reference,
-           sr.issue_type, sr.message, sr.status, sr.created_at
+           sr.issue_type, sr.message, sr.status, sr.created_at, sr.resolution, sr.resolved_at
     FROM support_requests sr
     JOIN orders o ON o.id = sr.order_id
     WHERE sr.clerk_user_id = $1
@@ -81,21 +83,66 @@ supportRoutes.post('/', async (context) => {
   return context.json({ request: supportResponse(result.rows[0]) }, 201);
 });
 
-export const supportAdminRoutes = new Hono<AppEnv>();
-supportAdminRoutes.use('*', requireClerkSession);
-supportAdminRoutes.use('*', requireActiveCampusAccount);
-supportAdminRoutes.use('*', requireCampusRole('administrator'));
+export function createSupportAdminRoutes({
+  authenticate = requireClerkSession,
+  authorize = requireActiveCampusAccount,
+  query = queryDatabase,
+}: {
+  authenticate?: MiddlewareHandler<AppEnv>;
+  authorize?: MiddlewareHandler<AppEnv>;
+  query?: typeof queryDatabase;
+} = {}) {
+  const supportAdminRoutes = new Hono<AppEnv>();
+  supportAdminRoutes.use('*', authenticate);
+  supportAdminRoutes.use('*', authorize);
+  supportAdminRoutes.use('*', requireCampusRole('administrator'));
 
-supportAdminRoutes.get('/', async (context) => {
-  const databaseUrl = runtimeValue(context.env, 'DATABASE_URL');
-  if (!databaseUrl) return context.json({ error: 'Database is not configured' }, 503);
-  const result = await queryDatabase<SupportRow>(databaseUrl, `
-    SELECT sr.id, sr.reference, sr.clerk_user_id, sr.order_id, o.order_reference,
-           sr.issue_type, sr.message, sr.status, sr.created_at
-    FROM support_requests sr
-    JOIN orders o ON o.id = sr.order_id
-    ORDER BY sr.created_at DESC
-    LIMIT 100
-  `);
-  return context.json({ requests: result.rows.map(supportResponse) });
-});
+  supportAdminRoutes.get('/', async (context) => {
+    const databaseUrl = runtimeValue(context.env, 'DATABASE_URL');
+    if (!databaseUrl) return context.json({ error: 'Database is not configured' }, 503);
+    const result = await query<SupportRow>(databaseUrl, `
+      SELECT sr.id, sr.reference, sr.order_id, o.order_reference,
+             sr.issue_type, sr.message, sr.status, sr.created_at, sr.resolution, sr.resolved_at
+      FROM support_requests sr
+      JOIN orders o ON o.id = sr.order_id
+      ORDER BY (sr.status = 'open') DESC, sr.created_at DESC
+      LIMIT 100
+    `);
+    return context.json({ requests: result.rows.map(supportResponse) });
+  });
+
+  supportAdminRoutes.patch('/:reference/resolve', async (context) => {
+    const databaseUrl = runtimeValue(context.env, 'DATABASE_URL');
+    if (!databaseUrl) return context.json({ error: 'Database is not configured' }, 503);
+    const body = await context.req.json().catch(() => null);
+    const resolution = typeof body?.resolution === 'string' ? body.resolution.trim() : '';
+    if (resolution.length < 5 || resolution.length > 1000 || resolution.includes('\0')) {
+      return context.json({ error: 'Enter a resolution of 5 to 1000 characters.' }, 400);
+    }
+
+    // One statement commits the status and audit together. Keep complaint text out of audit.
+    const result = await query<SupportRow>(databaseUrl, `
+      WITH closed AS (
+        UPDATE support_requests
+        SET status = 'resolved', resolution = $2, resolved_at = NOW()
+        WHERE reference = $1 AND status = 'open'
+        RETURNING *
+      ), audited AS (
+        INSERT INTO access_audit_events
+          (id, actor_clerk_user_id, entity_type, entity_id, action, reason, changed_fields)
+        SELECT $3, $4, 'support_request', reference, 'support_resolved',
+               'Resolution shared with staff', jsonb_build_object('status', status)
+        FROM closed
+      )
+      SELECT c.*, o.order_reference
+      FROM closed c JOIN orders o ON o.id = c.order_id
+    `, [context.req.param('reference'), resolution, crypto.randomUUID(), context.get('clerkUserId')]);
+    if (!result.rows[0]) {
+      return context.json({ error: 'Request no longer open. Close this dialog and refresh support.' }, 409);
+    }
+    return context.json({ request: supportResponse(result.rows[0]) });
+  });
+  return supportAdminRoutes;
+}
+
+export const supportAdminRoutes = createSupportAdminRoutes();

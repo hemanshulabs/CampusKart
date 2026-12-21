@@ -7,6 +7,7 @@ class CampusReconciliationPayment {
     required this.status,
     required this.updatedAt,
     this.reference,
+    this.method = 'pay_at_pickup',
   });
   final String orderId;
   final String orderReference;
@@ -15,6 +16,7 @@ class CampusReconciliationPayment {
   final String status;
   final DateTime updatedAt;
   final String? reference;
+  final String method;
   factory CampusReconciliationPayment.fromJson(Map<String, dynamic> json) =>
       CampusReconciliationPayment(
         orderId: json['orderId'] as String,
@@ -23,6 +25,7 @@ class CampusReconciliationPayment {
         orderStatus: json['orderStatus'] as String,
         status: json['status'] as String,
         reference: json['reference'] as String?,
+        method: json['method'] as String? ?? 'pay_at_pickup',
         updatedAt: DateTime.parse(json['updatedAt'] as String),
       );
   String get formattedTotal => '₹${(totalMinor / 100).toStringAsFixed(2)}';

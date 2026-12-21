@@ -7,6 +7,7 @@ import '../../core/config/app_theme.dart';
 import '../../core/config/runtime_config.dart';
 import 'access_information_screen.dart';
 import 'authenticated_session_gate.dart';
+import 'data/demo_sign_in.dart';
 import 'registration_screen.dart';
 
 class SignInScreen extends StatefulWidget {
@@ -33,7 +34,8 @@ class _SignInScreenState extends State<SignInScreen> {
   }
 
   Future<void> _handleSignIn() async {
-    final email = _emailController.text.trim();
+    if (_isLoading) return;
+    final email = signInIdentifier(_emailController.text);
     final password = _passwordController.text;
     if (email.isEmpty || password.isEmpty) {
       _showMessage('Enter your college email and password.');
@@ -61,7 +63,7 @@ class _SignInScreenState extends State<SignInScreen> {
         identifier: email,
         password: password,
       );
-      await _completeSecondFactorIfRequired(auth);
+      if (!await _completeSecondFactorIfRequired(auth)) return;
 
       await _readSessionToken(auth);
       if (!mounted) return;
@@ -74,19 +76,32 @@ class _SignInScreenState extends State<SignInScreen> {
       );
     } on CampusApiException catch (error) {
       _showMessage(error.message);
-    } catch (error) {
-      debugPrint('CampusKart sign-in failed: $error');
+    } on clerk.ClerkError catch (error) {
+      final message = error.toString().toLowerCase();
+      if (message.contains('breach')) {
+        _showMessage(
+          'Clerk blocked this exposed password. Use a new password.',
+        );
+      } else if (message.contains('code')) {
+        _showMessage('Check the latest verification code and try again.');
+      } else {
+        _showMessage('Check your email and password and try again.');
+      }
+    } catch (_) {
       _showMessage('Unable to sign in. Check your details and try again.');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
   }
 
-  Future<void> _completeSecondFactorIfRequired(ClerkAuthState auth) async {
+  Future<bool> _completeSecondFactorIfRequired(ClerkAuthState auth) async {
     final signIn = auth.signIn;
-    if (signIn?.needsSecondFactor != true) return;
+    if (signIn == null ||
+        (!signIn.needsSecondFactor && !signIn.needsClientTrust)) {
+      return true;
+    }
 
-    final codeFactors = signIn!.factors
+    final codeFactors = signIn.supportedSecondFactors
         .where(
           (factor) =>
               factor.strategy.requiresNumericalCode ||
@@ -105,13 +120,12 @@ class _SignInScreenState extends State<SignInScreen> {
     );
     await auth.attemptSignIn(strategy: factor.strategy);
 
-    if (!mounted) return;
+    if (!mounted) return false;
     final code = await _requestSecondFactorCode(factor);
-    if (code == null) {
-      throw StateError('Second-factor verification was cancelled.');
-    }
+    if (code == null) return false;
 
     await auth.attemptSignIn(strategy: factor.strategy, code: code);
+    return true;
   }
 
   Future<String?> _requestSecondFactorCode(clerk.Factor factor) {

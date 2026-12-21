@@ -6,7 +6,8 @@ CREATE OR REPLACE FUNCTION campus_place_order(
   p_order_reference TEXT,
   p_event_id TEXT,
   p_pickup_location TEXT,
-  p_pickup_window TEXT
+  p_pickup_window TEXT,
+  p_pickup_date DATE
 )
 RETURNS TABLE (
   id TEXT,
@@ -14,6 +15,7 @@ RETURNS TABLE (
   status TEXT,
   pickup_location TEXT,
   pickup_window TEXT,
+  pickup_date TEXT,
   total_minor INTEGER,
   created_at TIMESTAMPTZ
 )
@@ -26,8 +28,8 @@ DECLARE
   v_count INTEGER := 0;
 BEGIN
   -- Serialize repeated submissions by one account, including the same key.
-  PERFORM 1 FROM campus_accounts
-  WHERE clerk_user_id = p_clerk_user_id AND role = 'staff' AND status = 'active'
+  PERFORM 1 FROM campus_accounts a
+  WHERE a.clerk_user_id = p_clerk_user_id AND a.role = 'staff' AND a.status = 'active'
   FOR UPDATE;
   IF NOT FOUND THEN
     RETURN;
@@ -35,7 +37,7 @@ BEGIN
 
   RETURN QUERY
     SELECT o.id, o.order_reference, o.status, o.pickup_location,
-           o.pickup_window, o.total_minor, o.created_at
+           o.pickup_window, o.pickup_date::text, o.total_minor, o.created_at
     FROM orders o
     WHERE o.clerk_user_id = p_clerk_user_id
       AND o.idempotency_key = p_idempotency_key;
@@ -72,9 +74,9 @@ BEGIN
   END IF;
 
   INSERT INTO orders (id, order_reference, clerk_user_id, status,
-                      pickup_location, pickup_window, total_minor, idempotency_key)
+                      pickup_location, pickup_window, pickup_date, total_minor, idempotency_key)
   VALUES (p_order_id, p_order_reference, p_clerk_user_id, 'placed',
-          p_pickup_location, p_pickup_window, v_total::INTEGER, p_idempotency_key);
+          p_pickup_location, p_pickup_window, p_pickup_date, v_total::INTEGER, p_idempotency_key);
 
   -- Product locks remain held while stock and order snapshots are written.
   INSERT INTO order_items (order_id, product_id, product_name, supplier_id,
@@ -83,6 +85,10 @@ BEGIN
   FROM cart_items ci
   JOIN catalog_products p ON p.id = ci.product_id
   WHERE ci.clerk_user_id = p_clerk_user_id;
+
+  INSERT INTO order_fulfillments(order_id,supplier_id,status,subtotal_minor)
+  SELECT i.order_id,i.supplier_id,'placed',sum(i.quantity*i.unit_price_minor)
+    FROM order_items i WHERE i.order_id=p_order_id GROUP BY i.order_id,i.supplier_id;
 
   UPDATE catalog_products p
   SET stock_quantity = p.stock_quantity - ci.quantity, updated_at = NOW()
@@ -101,7 +107,7 @@ BEGIN
 
   RETURN QUERY
     SELECT o.id, o.order_reference, o.status, o.pickup_location,
-           o.pickup_window, o.total_minor, o.created_at
+           o.pickup_window, o.pickup_date::text, o.total_minor, o.created_at
     FROM orders o WHERE o.id = p_order_id;
 END;
 $campus_order$;

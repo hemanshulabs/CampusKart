@@ -33,6 +33,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
   String _selectedIssue = 'missing_item';
   String? _error;
   bool _loading = true;
+  bool _fetching = false;
   bool _submitting = false;
 
   static const _issueLabels = <String, String>{
@@ -64,7 +65,8 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
   }
 
   Future<void> _load() async {
-    if (!mounted || _submitting) return;
+    if (!mounted || _submitting || _fetching) return;
+    _fetching = true;
     setState(() {
       _loading = true;
       _error = null;
@@ -85,7 +87,14 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
     } on CampusApiException catch (error) {
       if (mounted) {
         setState(() {
-          _error = error.statusCode == 401
+          if (error.statusCode == 401 || error.statusCode == 403) {
+            _requests = const [];
+            _orders = const [];
+            _selectedOrderId = null;
+          }
+          _error = error.statusCode == 403
+              ? 'Staff access is required to view support requests.'
+              : error.statusCode == 401
               ? 'Your session has expired. Sign in again to view your support requests.'
               : 'Support is temporarily unavailable. Retry when the service is ready.';
         });
@@ -99,6 +108,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
         );
       }
     } finally {
+      _fetching = false;
       if (mounted) setState(() => _loading = false);
     }
   }
@@ -224,6 +234,10 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                       ],
                     ),
                   ),
+                  if (_loading)
+                    const LinearProgressIndicator(
+                      semanticsLabel: "Refreshing support",
+                    ),
                   if (_error != null) ...[
                     const SizedBox(height: 16),
                     Container(
@@ -428,6 +442,11 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                           : const Text('Submit Request'),
                     ),
                   ),
+                  if (_requests.isEmpty && _error == null && !_loading)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 24),
+                      child: Text('No support requests yet.'),
+                    ),
                   if (_requests.isNotEmpty) ...[
                     const SizedBox(height: 28),
                     const Text(
@@ -437,14 +456,29 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                    for (final request in _requests.take(10))
+                    for (final request in _requests)
                       ListTile(
                         contentPadding: EdgeInsets.zero,
                         title: Text(request.reference),
-                        subtitle: Text(
-                          'Order #${request.orderReference} • ${_issueLabels[request.issueType] ?? request.issueType}',
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Order #${request.orderReference} • ${_issueLabels[request.issueType] ?? request.issueType}',
+                            ),
+                            Text(request.message),
+                            if (request.resolution case final response?) ...[
+                              const SizedBox(height: 6),
+                              Text(
+                                'Resolution: $response',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                            Text(request.status),
+                          ],
                         ),
-                        trailing: Text(request.status),
                       ),
                   ],
                 ],

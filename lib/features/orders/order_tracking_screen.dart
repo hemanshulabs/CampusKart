@@ -1,3 +1,4 @@
+import '../../core/orders/order_progress.dart';
 import 'package:clerk_flutter/clerk_flutter.dart';
 import 'package:flutter/material.dart';
 
@@ -24,7 +25,8 @@ class OrderTrackingScreen extends StatefulWidget {
   State<OrderTrackingScreen> createState() => _OrderTrackingScreenState();
 }
 
-class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
+class _OrderTrackingScreenState extends State<OrderTrackingScreen>
+    with OrderUpdates<OrderTrackingScreen> {
   late final StaffOrderRepository _repository;
   late CampusOrder _order = widget.order;
   bool _refreshing = false;
@@ -34,6 +36,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
   @override
   void initState() {
     super.initState();
+    watchOrders(() => _refresh(silent: true));
     _repository = widget.repository ?? StaffOrderRepository();
     WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
   }
@@ -45,8 +48,10 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
     return (await auth.sessionToken()).jwt;
   }
 
-  Future<void> _refresh() async {
-    if (!mounted || _refreshing) return;
+  Future<void> _refresh({bool silent = false}) async {
+    if (!mounted || _refreshing || (silent && (!_loaded || _error != null))) {
+      return;
+    }
     setState(() {
       _refreshing = true;
       _error = null;
@@ -149,7 +154,8 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
                   ),
                 ),
                 const SizedBox(height: 24),
-                if (_order.status == 'cancelled')
+                OrderProgress(_order),
+                if (_order.status == 'cancelled' || _order.status == 'rejected')
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
@@ -163,9 +169,11 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
                           color: Color(0xFFC0392B),
                         ),
                         const SizedBox(width: 12),
-                        const Expanded(
+                        Expanded(
                           child: Text(
-                            'This order has been cancelled.',
+                            _order.status == 'rejected'
+                                ? 'All suppliers declined this order.'
+                                : 'This order has been cancelled.',
                             style: TextStyle(
                               color: Color(0xFFC0392B),
                               fontWeight: FontWeight.w700,
@@ -201,18 +209,18 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Pickup window: ${_order.pickupWindow}',
+                        'Pickup window: ${_order.pickupSchedule}',
                         style: const TextStyle(color: KartColors.muted),
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Amount due: ${_order.formattedTotal}',
+                        'Order total: ${_order.formattedTotal}',
                         style: const TextStyle(color: KartColors.muted),
                       ),
                     ],
                   ),
                 ),
-                if (_order.status == 'placed') ...[
+                if (_order.canCancel) ...[
                   const SizedBox(height: 20),
                   OutlinedButton.icon(
                     onPressed: _refreshing ? null : _cancelOrder,
@@ -401,6 +409,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
     'ready' => 'Ready for pickup',
     'completed' => 'Completed',
     'cancelled' => 'Cancelled',
+    'rejected' => 'Rejected',
     _ => status,
   };
 }

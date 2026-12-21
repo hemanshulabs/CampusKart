@@ -12,9 +12,69 @@ CampusKart is an internal K. K. Wagh College marketplace for authorized staff pu
 
 ## College project completion target
 
+- [ ] **Razorpay Test Mode — pending PAN card.** The integration code is in place. Account setup and live test transactions are on hold until the PAN card is available. Use pay at pickup for the college demo in the meantime.
+
 - [x] Hide automatic back arrows on staff Home, administrator Order Oversight, and Supplier orders dashboards while retaining back navigation on child screens; widget tests check each dashboard above an existing route.
 
-Finish a working Android demo with configured test Clerk/Neon accounts, server-checked staff/supplier/admin access, the main shopping and management flows, focused tests, and a reproducible APK. Formal college approvals, production signing, rate limiting, push delivery, online payment, and production infrastructure are follow-up work outside this project target. Do not count those production-only items as blockers for the college demo; keep basic role enforcement and secrets on the server.
+Finish a working Android demo with configured test Clerk/Neon accounts, server-checked staff/supplier/admin access, the main shopping and management flows, focused tests, and a reproducible APK. The owner has now added Razorpay test payments and Android FCM notifications to the college-demo scope. Formal college approvals, production signing, rate limiting and production infrastructure remain follow-up work outside this project target. Keep basic role enforcement and secrets on the server.
+
+## Supplier-led fulfillment (2026-12-21)
+
+- [x] Migrated three prior demo orders and deployed staging Worker e78a0050-33f0-47fc-8231-20c042e7ab23. Verified supplier acceptance, preparation and readiness, staff/admin progress, blocked out-of-scope changes, required collection confirmation, audited admin cancellation and restocking through live API calls. One cancelled test order remains.
+- [x] Tested mixed supplier decisions, rejection reasons, subtotals, partial collection, duplicate rejection, invalid transitions and payment completion with isolated PostgreSQL fixtures in `server/test/fulfillment.sql`. Run only on a migrated disposable database. The fixture transaction rolls back.
+- [x] Added visible-screen refresh every 15 seconds, supplier actions, staff tracking, dashboard alerts and per-supplier admin overrides. Flutter passed 241 tests. Server passed 53 with two integration tests skipped. The debug APK was installed and launched.
+- [ ] Walk through mixed-supplier pickup with two real supplier sessions on Android and verify staff push delivery. Supplier and administrator alerts are foreground dashboard updates only. Online payment setup remains on hold for PAN.
+
+## Replacement demo environment (2026-12-21)
+
+- [x] Reset the three demo passwords and verified that Clerk accepted each password and requested new-device email verification. The sign-in screen now handles Clerk's client-trust challenge. Debug builds using Clerk test keys can resolve short identifiers from optional public build settings. Aliases grant no access on their own.
+- [ ] Complete the email code prompt on the phone and verify each dashboard. Password acceptance alone does not prove a completed sign-in.
+
+- [x] Applied the combined migration to an empty Neon database. Verified 15 tables, both order and payment functions, three active demo roles, one active supplier organization and six starter categories. No historical data was imported.
+- [x] Updated Clerk backend to 3.41.0 for 3072-bit signing keys. Development bearer requests without cookies or Origin can omit azp. Present parties still require allowlist membership when configured. Production Worker validation is unchanged.
+- [x] Deployed staging Worker version `9c14a0a5-5340-43e8-837b-9e91a32f4797` with five secrets. Health and readiness returned 200. Verified Clerk-issued development sessions for all three roles, cross-role 403s and 401 for anonymous requests and missing-party tokens sent with Origin or cookies.
+- [x] Published a demo notebook using supplier and administrator APIs. Local and staging checkouts each reserved two units, returned the same order on retry and restored stock from 10 to 12 on cancellation. Two cancelled demo orders remain for audit.
+- [x] Built the debug APK and checked the embedded staging URL and public key. Installed on a Motorola Edge 70 Fusion and confirmed Android started the activity and the process stayed running.
+- [ ] Verify visible screens, new-device email codes and all three Android sign-ins on a device. Backend session tests do not exercise the Android sign-in UI.
+
+## Firebase demo setup (2026-12-21)
+
+- [x] Request Android notification permission after the first approved staff Home frame. Keep manual retry in Notifications and avoid repeated automatic requests. Tests with a simulated messaging adapter cover grant, denial, retry, account switching and an existing grant. The connected phone already granted permission, so the first-run system dialog still needs a fresh-device check.
+
+- [x] Registered the Android package in the owner's Firebase project. Configured the ignored Android file, local server environment and staging Worker secret. The dedicated sender has only `cloudmessaging.messages.create`. Local configuration checks and an FCM HTTP v1 validation-only request passed.
+- [x] Built and installed the Firebase-enabled debug APK on the Motorola Edge 70 Fusion. Android logged successful Firebase initialization. All five Flutter push tests and six server push tests passed. The staging device endpoint rejected a missing token for staff (400) and blocked supplier and administrator sessions (403).
+- [ ] Verify staff opt-in and delivery of an order update on the phone. At setup, Android permission was off and no devices were registered. A validation-only request sends no notification.
+
+## College demo Phase 3 implementation (2026-12-20, local only)
+
+All 234 Flutter tests passed. Flutter analysis, formatting, TypeScript checking, server compilation and a plain Android debug APK build passed. Server tests passed 53 and skipped two live integrations. The debug build used no Firebase file, Clerk key or staging API override. No device installation, provider delivery, release signing, database migration or deployment was performed.
+
+- [x] Test staff-only registration and removal, rotation ownership, generic FCM payloads, delivery failure handling and unregistered-device cleanup with mocked SQL and provider responses.
+
+- [x] Handle a notification that launches the app, background taps and foreground updates. Queue a launch tap until staff approval and load order details only from the authenticated inbox. Simulated events cover staff attachment and logout.
+- [x] Exercise permission denial and revocation, token rotation, failed registration retry, overlapping logout and account changes with a fake Android messaging adapter and HTTP client.
+- [x] Check local settings with `npm run push:check`. The Firebase Android file and server service account are absent. Keep setup, database migration and deployment deferred.
+- [ ] Verify delivery on a Google Play services Android device after final configuration. Test foreground updates, both tap paths, role restrictions, registration, refresh, permission changes, logout and account switching. See [integration setup](INTEGRATIONS_SETUP.md).
+
+## College demo Phase 2 implementation (2026-12-20, local only)
+
+All 228 Flutter tests passed. Flutter analysis, Dart formatting, TypeScript checking and the server build passed. The server suite passed 51 tests and skipped the two live integrations. Payment tests used simulated responses and no migration or deployment ran.
+
+- [x] Check Razorpay test mode on the server and Android. Validate currency and amount before native checkout. Handle failure, cancellation, processing and retry without trusting a client receipt.
+- [x] Exercise signed capture and full-refund webhooks, lost callbacks, mismatched provider records and pending attempts with mocked provider and database responses. Show refund review for cancelled paid Razorpay orders.
+- [x] Add an offline configuration check using `npm run payments:check` in `server/`. It reported missing settings locally and passed with temporary fixtures.
+- [ ] At final rollout only, configure test keys, automatic capture, webhook secret and subscriptions. Apply the combined migration and deploy the matching server. Verify Android checkout, callback recovery, duplicate delivery and dashboard full refund against Razorpay Test Mode. See [integration setup](INTEGRATIONS_SETUP.md).
+
+## College demo Phase 1 implementation (2026-12-20, local only)
+
+Local checks passed for Dart formatting, Flutter analysis, all 220 Flutter tests, TypeScript type checking and the server build. The server suite passed 46 tests and skipped the two live integration tests. Older counts below are historical.
+
+- [x] Repair payment screen expectations and check verification, retry and narrow layout with the fake gateway.
+- [x] Add Administrator tools → Support requests. Administrators can review an order complaint and publish a resolution once. Staff see the reply after refreshing Help & Support. Local widget tests cover errors, draft recovery, empty results and staff visibility. Route tests use fixture identities.
+- [x] Save the campus pickup date at placement and display it across order views. Test the 13:00 cutoff, weekend rollover, year boundary, historical orders without dates and short phone layouts.
+- [x] Check the schema twice in isolated in-memory PostgreSQL with synthetic data. Verified dated placement, retry, stock deduction, cancellation/restock, role-specific order queries, staff request isolation, resolution conflict and audit search. This does not test concurrent Neon sessions.
+- [x] Improve profile access and connection errors, support refresh and retry states, and short-screen confirmation scrolling.
+- [ ] When deployment is authorized, apply the full server migration before the matching API. Verify fresh Clerk sessions, concurrent checkout on disposable Neon and the Android staff → administrator → staff support cycle. No remote migration or deployment was performed for this pass.
 
 ## Phase 0 — Flutter and Android foundation
 
@@ -55,7 +115,7 @@ Approval-only Phase 1 items are tracked in [`PHASE1_APPROVAL_CHECKLIST.md`](PHAS
 - [x] Select Hono/Node.js, Neon Postgres, and Clerk for the initial backend, database, and identity provider.
 - [x] Choose the working hosting target: a college-managed private Node.js container/VM behind campus network controls, accessible through staff Wi-Fi or approved VPN; keep Neon and Clerk as external services. Revisit only if college IT cannot provide the required operations and ingress controls.
 - [x] Choose order notifications: an in-app order inbox plus Android push through Firebase Cloud Messaging; push content is generic and contains no order details or personal data.
-- [x] Choose the MVP payment workflow: pay at pickup using a college-approved method, with payment status/reference recorded for admin reconciliation. No in-app card collection or online payment gateway in the MVP; process eligible refunds through the same approved method.
+- [x] Choose the college-demo payment workflow: retain pay at pickup and add optional Razorpay test checkout after order placement. Never collect card details directly. Provider capture/full refunds must be server-verified; online records cannot be manually marked paid/refunded.
 - [ ] Obtain college IT approval for hosting, network ingress/VPN, push notification service, support owner, and payment/reconciliation method before production.
 - [x] Set privacy baseline: store only the Clerk user reference, role/status, and data needed to fulfill orders; keep payment credentials out of CampusKart; limit staff access to their own order records; restrict supplier access to their own catalog and assigned orders.
 - [x] Set operational baseline: encrypted daily database backups to a college-approved separate location; perform a restore exercise at least quarterly; on suspected compromise, block access, revoke Clerk sessions, rotate affected credentials, preserve audit evidence, and notify the designated college incident owner.
@@ -70,7 +130,7 @@ Approval-only Phase 1 items are tracked in [`PHASE1_APPROVAL_CHECKLIST.md`](PHAS
 - [x] Create the initial splash, staff sign-in, and access information UI preview.
 - [x] Connect shared sign-in through the server's Clerk verification flow; the app obtains a Clerk session token and checks the server-owned account before entering the approved workspace. Live sign-in still requires configured Clerk/Neon values.
 - [x] Route every active server-approved role into its workspace after sign-in; users cannot select or impersonate a role in the Flutter client.
-- [ ] Design and implement the remaining staff order screens; discovery, catalog, cart, checkout, confirmation, details, reorder, and tracking have server-backed slices. Help & Support now submits and lists order-linked requests through protected APIs; the new support schema still requires live migration and authorized verification. Home now loads real categories and routes search/category taps into the protected catalog; fabricated delivery/offers preview sections were removed. Live authorized device verification remains pending.
+- [ ] Design and implement the remaining staff order screens; discovery, catalog, cart, checkout, confirmation, details, reorder, and tracking have server-backed slices. Help & Support shows staff their order-linked requests and administrator replies. The resolution columns require migration and live verification. Home now loads real categories and routes search/category taps into the protected catalog; fabricated delivery/offers preview sections were removed. Live authorized device verification remains pending.
 - [ ] Split the app into feature-oriented presentation, domain, and data layers as data-backed features are added. Data-backed staff, supplier, administrator, auth-gate, profile, and notification screens now access the shared API through feature-local repositories. The shared API client and several domain models still live under `lib/core`; review final boundaries and live behavior before closing this broad architecture item. Staff Profile prefers the server-owned display name, keeps access status server-owned, and has a tested neutral fallback when Clerk display details are unavailable.
 - [x] Define typed models for users/roles, suppliers, categories, products, inventory, carts, orders, order lines, payments, and status events. Models are kept under `lib/core` and remain separate from presentation widgets.
 - [ ] Add loading, empty, error, retry, offline, and session-expired states to each flow. The authenticated session gate, staff Home/discovery catalog, Product Details, Shopping Cart, Checkout, Order History, Order Details, Order Tracking, Notifications, Help & Support, and Supplier Dashboard now distinguish offline failures, service failures, and expired sessions with separate Retry actions. The supplier queue also identifies denied access and handles failed status updates without changing the last confirmed status. Tracking checks current server status before showing cancellation. Notifications retain unread status after failed read updates and allow retry. Support preserves failed-submission drafts and disables submission during refresh. Equivalent flow-specific handling remains to be completed across the other feature screens.
@@ -135,9 +195,9 @@ Approval-only Phase 1 items are tracked in [`PHASE1_APPROVAL_CHECKLIST.md`](PHAS
 
 ## Phase 6 — Payments and reconciliation
 
-- [ ] Confirm whether payment is online, account/budget-based, or handled at pickup; obtain college approval before integration.
-- [ ] If online payment is approved, integrate a compliant provider through the backend and never store raw card data in CampusKart.
-- [x] Track the working pay-at-pickup state separately from order fulfillment. Online-provider callbacks remain unimplemented and require college approval.
+- [x] Confirm the project-owner demo choice: pay at pickup plus Razorpay test payments. Formal approval for real payments remains a production follow-up.
+- [x] Implement Razorpay test integration through the backend without storing raw card data. Configuration and live Android/provider acceptance remain open in the college completion pass below.
+- [x] Track payment separately from fulfillment. Online checkout signatures and captured/full-refund provider callbacks are verified by the server; online records cannot use manual pay-at-pickup reconciliation.
 - [x] Provide administrator pay-at-pickup reconciliation/refund records with settlement references and audit records. College payment-method approval remains required before production.
 - [ ] Acceptance: order/payment states remain consistent through retries, delayed callbacks, cancellations, and refunds.
 
@@ -158,7 +218,21 @@ Approval-only Phase 1 items are tracked in [`PHASE1_APPROVAL_CHECKLIST.md`](PHAS
 - API verification progress: live staging liveness/readiness passed on 2026-10-05; unauthenticated `/api/v1/me` returned `401`. Local protected-route smoke tests pass. Disposable-database concurrency and real Clerk role tests are implemented but remain unverified until an isolated database and fresh approved test tokens are provided.
 - [ ] Verify on supported Android OS versions and representative phone/tablet sizes, including poor network and app restart cases.
 - [ ] Complete privacy/security review, dependency review, release signing, versioning, and college distribution approval.
-- [ ] Publish staff/supplier/admin help and handover material; document production owner and rollback procedure.
+- [x] Publish staff/supplier/admin help and handover material in `COLLEGE_DEMO_HANDOVER.md`, external integration instructions in `INTEGRATIONS_SETUP.md`, and owner/rollback boundaries in `OPERATIONS_RUNBOOK.md`. Production owners are explicitly still unassigned.
+
+## College completion pass (2026-10-06)
+
+- [x] Correct Clerk startup loading: the SDK loading tree is a dedicated splash MaterialApp without ClerkAuthBuilder. Slow SDK initialization can no longer expose auth-dependent content through the 1.5-second normal splash timer. Missing-provider previews/session restore offer recovery rather than an assertion.
+- [x] Implement server-owned Razorpay test checkout, signature plus captured-status verification, webhook processing, stored-provider-order reuse, lost-callback synchronization, full-refund verification and monotonic refund state. A serialized database payment claim prevents simultaneous fulfillment/payment-method selection. Provider events are append-only and duplicate deliveries are idempotent.
+- [x] Add staff Order payment screen, entry points from confirmation/details and provider-managed indicators in the administrator ledger. Preserve pay-at-pickup and reject manual edits of online records. Checkout no longer displays an invented pickup time/location or claims a college-ID payment method.
+- [x] Implement optional staff Android FCM permission/registration, token rotation, logout cleanup, generic foreground/background messages and Worker-compatible OAuth/FCM sending after committed status changes. Preserve the durable in-app inbox when optional push fails. Firebase setup remains separate.
+- [x] Apply the complete schema atomically on configured Neon. Live inventory found missing `payment_records` and `support_requests`, which were added without replacing existing data. Integration checks confirm device/event tables, provider columns and payment-claim function. This is schema verification, not live shopping/payment acceptance.
+- [ ] Configure Razorpay test API/webhook secrets in local environment and staging Worker, configure automatic capture and signed webhooks, then verify test checkout/cancel/restart/capture/full refund on Android. Credentials are currently absent. Partial refunds and in-app refund initiation are not implemented; full refunds use the provider dashboard.
+- [x] Configure the owner's Firebase project, Android `google-services.json` and staging Worker service-account secret.
+- [ ] Verify permission, delivery, token rotation, notification taps and logout on a Google Play services Android device. Push is staff-only.
+- [ ] Perform authenticated staff/supplier/admin Android and direct-API acceptance with fresh sessions, plus isolated Neon concurrency tests. No Android device or disposable integration database is currently available.
+
+Verification for this pass: 212 Flutter tests passed; full-workspace Flutter analysis is clean and all 127 app/test Dart files pass the formatting check; 43 server tests passed with two credential/disposable-database integration checks skipped; API typecheck/build and staging Worker dry-run passed. The configured Android debug APK was rebuilt with the staging API/public Clerk configuration and its Android Debug signature was independently verified. Staging Worker version `287f0ba3-34d0-46b5-aa03-de9ac5609a57` includes the new integrations and provider audit source; production was not changed. Health/readiness returned 200 and unsigned protected requests returned 401; the unconfigured payment webhook returns 503 as expected. A nullable-email error in the ignored local `test_clerk.dart` diagnostic was corrected without deleting it; a pre-existing account-screen formatting discrepancy was also normalized without a design change. External payment/Firebase configuration and actual Android signup/shopping/payment/push remain unverified.
 
 ## Current honest completion state
 
@@ -170,5 +244,5 @@ Catalog seed update (2026-10-06): the configured Neon database now contains the 
 
 Catalog icon update (2026-10-06): staff Home category cards and administrator category management now use meaningful Material icons for the six starter categories, with an accessible label and a neutral fallback for future server-created category names. No image dependency was added.
 
-The Flutter Android app now has a branded Get started entry flow, shared Clerk sign-in, server-owned role routing for staff/supplier/administrator workspaces, protected discovery/catalog/cart flows, live checkout, server-backed order confirmation, order details, reorder, and an in-app order notification inbox. Supplier catalog management, assigned-order queue, order detail, and controlled fulfillment transitions are implemented behind server-owned role validation. Administrator account access, supplier organization approval/suspension, catalog/order management, a pay-at-pickup reconciliation ledger, and a searchable unified audit log are implemented in code. The Hono API is deployed to a Cloudflare Workers staging URL with Neon readiness checks; production ownership, custom domain, approved endpoint values, secrets, authorized live reads, and database migration application—including the order placement function, supplier organization, and payment-record schemas—still require verification. Supplier onboarding remains invitation-only until connected to Clerk. Online payment integration, live concurrency integration verification, push delivery, and release signing remain unimplemented. Working Phase 1 policies are specified for identity/roles, campus network access, pickup and order handling, suppliers/audit, hosting/notifications/payments, and privacy/operations/accessibility. The college has not formally approved these defaults; actual campus network ranges, pickup location/hours, hosting ownership, payment/support contacts, and retention requirements remain to be confirmed before production.
+The college-demo code includes in-app verified staff/supplier signup with pending administrator approval, server-owned role routing, discovery/catalog/cart/order/history/tracking/reorder/support, supplier product/fulfillment workflows, administrator management/reconciliation/audit, category icons and the in-app order inbox. Optional Razorpay test payment and staff FCM integration code is implemented; external keys/Firebase setup and live provider/device tests remain pending. The complete schema including previously missing payment/support tables has been applied atomically to configured Neon. Historical verification counts above describe earlier passes; use the college completion pass for current status. Live authenticated Android acceptance, isolated concurrency tests, production signing and college-owned operational approvals remain unverified. No campus gateway allowlist or production infrastructure certification is implied.
 

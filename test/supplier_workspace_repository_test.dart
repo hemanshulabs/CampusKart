@@ -18,6 +18,8 @@ class _FakeSupplierApiClient extends CampusApiClient {
     String orderId,
     String status, {
     String? reason,
+    String? supplierId,
+    bool collected = false,
   }) async {
     updatedOrderId = orderId;
     updatedStatus = status;
@@ -73,8 +75,8 @@ void main() {
   test('supplier UI offers only assigned fulfillment transitions', () {
     expect(nextSupplierOrderStatus('accepted'), 'preparing');
     expect(nextSupplierOrderStatus('preparing'), 'ready');
-    expect(nextSupplierOrderStatus('placed'), isNull);
-    expect(nextSupplierOrderStatus('ready'), isNull);
+    expect(nextSupplierOrderStatus('placed'), 'accepted');
+    expect(nextSupplierOrderStatus('ready'), 'completed');
     expect(nextSupplierOrderStatus('cancelled'), isNull);
   });
 
@@ -97,7 +99,7 @@ void main() {
     expect(
       () => SupplierWorkspaceRepository(
         apiClient: api,
-      ).advanceOrder('token', _order('ready')),
+      ).advanceOrder('token', _order('completed')),
       throwsStateError,
     );
 

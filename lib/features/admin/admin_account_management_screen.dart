@@ -558,7 +558,11 @@ class _AdminAccountManagementScreenState
             contentPadding: const EdgeInsets.symmetric(horizontal: 16),
             leading: CircleAvatar(
               backgroundColor: KartColors.surface,
-              child: Icon(_roleIcon(account.role), color: KartColors.ink, size: 20),
+              child: Icon(
+                _roleIcon(account.role),
+                color: KartColors.ink,
+                size: 20,
+              ),
             ),
             title: Text(
               account.label,

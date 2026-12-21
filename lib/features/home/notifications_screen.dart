@@ -1,16 +1,25 @@
+import 'dart:async';
+
 import 'package:clerk_flutter/clerk_flutter.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/auth/campus_api_client.dart';
 import '../../core/config/app_theme.dart';
 import '../../core/notifications/campus_notification.dart';
+import '../../core/notifications/push_notifications.dart';
 import '../auth/sign_in_screen.dart';
 import 'data/notification_repository.dart';
 
 class NotificationsScreen extends StatefulWidget {
-  const NotificationsScreen({super.key, this.repository, this.sessionToken});
+  const NotificationsScreen({
+    super.key,
+    this.repository,
+    this.sessionToken,
+    this.push,
+  });
 
   final NotificationRepository? repository;
+  final PushNotifications? push;
   final Future<String> Function()? sessionToken;
 
   @override
@@ -23,10 +32,59 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   List<CampusNotification> _notifications = const [];
   bool _loading = true;
   String? _error;
+  bool _enablingPush = false;
+  late final _push = widget.push ?? PushNotifications.instance;
+  bool _fetching = false;
+  bool _reload = false;
+
+  bool _refreshIfVisible() {
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return false;
+    if (_fetching) {
+      _reload = true;
+    } else {
+      unawaited(_loadNotifications());
+    }
+    return true;
+  }
+
+  @override
+  void dispose() {
+    if (_push.refreshVisibleInbox == _refreshIfVisible) {
+      _push.refreshVisibleInbox = null;
+    }
+    super.dispose();
+  }
+
+  Future<void> _enablePush() async {
+    setState(() => _enablingPush = true);
+    try {
+      await _push.refresh(request: true);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Push notifications enabled.')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              error is CampusApiException
+                  ? error.message
+                  : 'Unable to enable push notifications. Please retry.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _enablingPush = false);
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    _push.refreshVisibleInbox = _refreshIfVisible;
     _repository = widget.repository ?? NotificationRepository();
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadNotifications());
   }
@@ -39,7 +97,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   Future<void> _loadNotifications() async {
-    if (!mounted) return;
+    if (!mounted || _fetching) return;
+    _fetching = true;
     setState(() {
       _loading = true;
       _error = null;
@@ -65,7 +124,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       }
       debugPrint('CampusKart notifications failed: $error');
     } finally {
+      _fetching = false;
       if (mounted) setState(() => _loading = false);
+      if (mounted && _reload) {
+        _reload = false;
+        unawaited(_loadNotifications());
+      }
     }
   }
 
@@ -115,7 +179,16 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: KartColors.surface,
-    appBar: AppBar(title: const Text('Notifications')),
+    appBar: AppBar(
+      title: const Text('Notifications'),
+      actions: [
+        IconButton(
+          onPressed: _enablingPush ? null : _enablePush,
+          tooltip: 'Enable Android push notifications',
+          icon: const Icon(Icons.notifications_active_outlined),
+        ),
+      ],
+    ),
     body: RefreshIndicator(
       onRefresh: _loadNotifications,
       child: _loading
@@ -205,7 +278,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     borderRadius: BorderRadius.circular(12),
     onTap: () => _markRead(notification),
     child: Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: notification.isRead
             ? KartColors.surface
@@ -225,6 +298,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 ? Icons.notifications_none_rounded
                 : Icons.notifications_active_rounded,
             color: notification.isRead ? KartColors.ink : KartColors.primary,
+            size: 20,
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -233,17 +307,20 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               children: [
                 Text(
                   notification.title,
-                  style: const TextStyle(fontWeight: FontWeight.w800),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 14,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   notification.body,
-                  style: const TextStyle(color: KartColors.muted),
+                  style: const TextStyle(color: KartColors.muted, fontSize: 13),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
                 Text(
                   _formatDate(notification.createdAt),
-                  style: const TextStyle(fontSize: 12, color: KartColors.muted),
+                  style: const TextStyle(fontSize: 11, color: KartColors.muted),
                 ),
               ],
             ),

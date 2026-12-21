@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:campus_kart/main.dart';
 import 'package:campus_kart/core/auth/campus_account.dart';
+import 'package:campus_kart/core/auth/clerk_context.dart';
 import 'package:campus_kart/features/auth/access_restricted_screen.dart';
 import 'package:campus_kart/features/auth/admin_sign_in_screen.dart';
 import 'package:campus_kart/features/auth/authenticated_session_gate.dart';
@@ -15,6 +16,32 @@ import 'package:campus_kart/features/supplier/supplier_dashboard_screen.dart';
 import 'package:campus_kart/features/supplier/supplier_sign_in_screen.dart';
 
 void main() {
+  testWidgets('missing Clerk provider returns no auth without an assertion', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) {
+            expect(clerkAuthOrNull(context), isNull);
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('session gate without Clerk offers recovery without crashing', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: AuthenticatedSessionGate()),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Retry'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('shows the get started screen after splash', (
     WidgetTester tester,
   ) async {

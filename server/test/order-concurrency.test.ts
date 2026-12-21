@@ -53,8 +53,8 @@ test('concurrent checkout never oversells and retry returns the same order', {
       );
     }
     const place = (user: string, orderId: string, key: string) =>
-      sql.query('SELECT * FROM campus_place_order($1, $2, $3, $4, $5, $6, $7)',
-        [user, key, orderId, `CK-${orderId}`, crypto.randomUUID(), 'Test pickup', 'Test window']);
+      sql.query('SELECT * FROM campus_place_order($1, $2, $3, $4, $5, $6, $7, $8)',
+        [user, key, orderId, `CK-${orderId}`, crypto.randomUUID(), 'Test pickup', 'Test window', '2026-10-05']);
     const [first, second] = await Promise.all([
       place(staffA, orderIds[0]!, 'parallel-a'),
       place(staffB, orderIds[1]!, 'parallel-b'),
@@ -65,6 +65,7 @@ test('concurrent checkout never oversells and retry returns the same order', {
     const winningKey = first.length ? 'parallel-a' : 'parallel-b';
     const retry = await place(winningUser, `unused-${marker}`, winningKey);
     assert.equal(retry.length, 1);
+    assert.equal(retry[0]!.pickup_date, '2026-10-05');
     assert.equal(retry[0]!.id, winningOrder.id);
 
     const stock = await sql.query('SELECT stock_quantity FROM catalog_products WHERE id = $1', [product]);

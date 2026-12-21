@@ -76,7 +76,7 @@ test('order capabilities enforce role boundaries', () => {
   assert.equal(canPerformOrderAction('staff', 'cancel'), true);
   assert.equal(canPerformOrderAction('supplier', 'cancel'), false);
   assert.equal(canPerformOrderAction('supplier', 'fulfill', 'preparing'), true);
-  assert.equal(canPerformOrderAction('supplier', 'fulfill', 'completed'), false);
+  assert.equal(canPerformOrderAction('supplier', 'fulfill', 'completed'), true);
   assert.equal(canPerformOrderAction('administrator', 'fulfill', 'completed'), true);
 });
 
@@ -92,7 +92,7 @@ test('order ownership prevents cross-staff access', () => {
   assert.equal(canAccessOrder({ ...base, clerkUserId: 'staff-b' }), false);
 });
 
-test('supplier access requires every order item to belong to that supplier', () => {
+test('supplier access is scoped to their own portion of a mixed order', () => {
   const base = {
     role: 'supplier' as const,
     clerkUserId: 'supplier-user',
@@ -101,7 +101,8 @@ test('supplier access requires every order item to belong to that supplier', () 
     itemSupplierIds: ['supplier-1', 'supplier-1'],
   };
   assert.equal(canAccessOrder(base), true);
-  assert.equal(canAccessOrder({ ...base, itemSupplierIds: ['supplier-1', 'supplier-2'] }), false);
+  assert.equal(canAccessOrder({ ...base, itemSupplierIds: ['supplier-1', 'supplier-2'] }), true);
+  assert.equal(canAccessOrder({ ...base, itemSupplierIds: ['supplier-2'] }), false);
   assert.equal(canAccessOrder({ ...base, supplierId: null }), false);
 });
 
@@ -223,4 +224,19 @@ test('order state and idempotency policies reject invalid transitions and keys',
   assert.equal(isValidIdempotencyKey('1234567890abcdef'), true);
   assert.equal(isValidIdempotencyKey('too-short'), false);
   assert.equal(isValidIdempotencyKey('x'.repeat(129)), false);
+});
+
+test('pickup dates follow campus time, cutoff and weekend across calendar boundaries', () => {
+  const settings = { SERVICE_TIME_ZONE: 'Asia/Kolkata', SERVICE_START_LOCAL: '09:00',
+    SERVICE_END_LOCAL: '16:00', ORDER_CUTOFF_LOCAL: '13:00' };
+  for (const [instant, expected] of [
+    ['2026-12-18T07:29:59Z', '2026-12-18'],
+    ['2026-12-18T07:30:00Z', '2026-12-21'],
+    ['2026-12-19T06:30:00Z', '2026-12-21'],
+    ['2026-12-20T06:30:00Z', '2026-12-21'],
+    ['2026-12-31T09:30:00Z', '2027-01-01'],
+    ['2026-12-21T03:30:00Z', '2026-12-21'],
+  ] as const) {
+    assert.equal(resolvePickupSchedule(new Date(instant), settings).pickupDate, expected);
+  }
 });

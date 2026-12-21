@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 
 import '../../core/auth/campus_api_client.dart';
 import '../../core/auth/campus_account.dart';
+import '../../core/auth/clerk_context.dart';
 import '../../core/config/app_theme.dart';
+import '../../core/notifications/push_notifications.dart';
 import '../home/home_screen.dart';
 import '../admin/admin_order_oversight_screen.dart';
 import '../supplier/supplier_dashboard_screen.dart';
@@ -34,10 +36,39 @@ class _AuthenticatedSessionGateState extends State<AuthenticatedSessionGate> {
   }
 
   Future<void> _restoreSession() async {
-    final auth = ClerkAuth.of(context, listen: false);
     try {
+      final auth = clerkAuthOrNull(context);
+      if (auth == null) {
+        throw StateError('Authentication is not ready. Please retry.');
+      }
       final token = (await auth.sessionToken()).jwt;
       final account = await _repository.current(token);
+      if (!mounted) return;
+      if (auth.user?.id != account.clerkUserId || account.status != 'active') {
+        throw const CampusApiException(
+          'Session changed. Sign in again.',
+          statusCode: 401,
+        );
+      }
+      if (account.role == CampusRole.staff) {
+        // Push is optional and must not block access to the shopping workspace.
+        PushNotifications.instance
+            .attach(account.clerkUserId, () async {
+              if (auth.user?.id != account.clerkUserId) {
+                throw StateError('Staff session changed.');
+              }
+              final token = await auth.sessionToken();
+              if (auth.user?.id != account.clerkUserId) {
+                throw StateError('Staff session changed.');
+              }
+              return token.jwt;
+            })
+            .catchError((Object _) {
+              debugPrint('Optional push registration unavailable.');
+            });
+      } else {
+        PushNotifications.instance.stop();
+      }
       if (mounted) {
         setState(() {
           _loading = false;
@@ -46,6 +77,9 @@ class _AuthenticatedSessionGateState extends State<AuthenticatedSessionGate> {
         });
       }
     } on CampusApiException catch (error) {
+      if (mounted && (error.statusCode == 401 || error.statusCode == 403)) {
+        PushNotifications.instance.stop();
+      }
       if (error.statusCode == 401) {
         if (mounted) {
           setState(() {

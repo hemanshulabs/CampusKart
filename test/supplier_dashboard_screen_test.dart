@@ -10,6 +10,19 @@ import 'package:flutter_test/flutter_test.dart';
 class _Repository extends SupplierWorkspaceRepository {
   Object? failure;
   bool failAdvance = false;
+  String current = 'accepted';
+  String? rejection;
+
+  @override
+  Future<CampusOrder> reject(
+    String token,
+    CampusOrder order,
+    String reason,
+  ) async {
+    rejection = reason;
+    current = 'rejected';
+    return (await assignedOrders(token)).single;
+  }
 
   @override
   Future<List<CampusOrder>> assignedOrders(String token) async {
@@ -19,7 +32,7 @@ class _Repository extends SupplierWorkspaceRepository {
       CampusOrder(
         id: 'order-1',
         orderReference: 'CK-001',
-        status: 'accepted',
+        status: current,
         pickupLocation: 'Campus counter',
         pickupWindow: 'Today',
         totalMinor: 1500,
@@ -51,6 +64,38 @@ Widget _screen(_Repository repository) => MaterialApp(
 );
 
 void main() {
+  testWidgets('new supplier order can be rejected only with a reason', (
+    tester,
+  ) async {
+    final repo = _Repository()..current = 'placed';
+    await tester.pumpWidget(_screen(repo));
+    await tester.pumpAndSettle();
+    expect(find.text('Accept order'), findsOneWidget);
+    await tester.tap(find.text('Reject order'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final action = find.widgetWithText(FilledButton, 'Reject order');
+    expect(tester.widget<FilledButton>(action).onPressed, isNull);
+    await tester.enterText(find.byType(TextField), 'Sold out');
+    await tester.pump();
+    await tester.tap(action);
+    await tester.pumpAndSettle();
+    expect(repo.rejection, 'Sold out');
+    expect(find.text('Rejected'), findsOneWidget);
+    expect(find.text('Accept order'), findsNothing);
+  });
+  testWidgets('pickup requires explicit supplier confirmation', (tester) async {
+    final repo = _Repository()..current = 'ready';
+    await tester.pumpWidget(_screen(repo));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirm collection'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Paid and collected'), findsOneWidget);
+    await tester.tap(find.text('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ready'), findsOneWidget);
+  });
   testWidgets('supplier dashboard hides back arrow above an existing route', (
     tester,
   ) async {

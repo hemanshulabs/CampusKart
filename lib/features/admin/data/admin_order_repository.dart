@@ -31,6 +31,21 @@ class AdminOrderRepository {
     String orderId,
   ) => _apiClient.getOrderHistory(sessionToken, orderId);
 
+  Future<CampusOrder> overridePortion(
+    String token,
+    CampusOrder order,
+    OrderPortion part,
+    String next,
+    String reason,
+  ) => _apiClient.updateOrderStatus(
+    token,
+    order.id,
+    next,
+    supplierId: part.id,
+    reason: reason.trim(),
+    collected: next == 'completed' && order.needsCash,
+  );
+
   Future<CampusOrder> advance(
     String sessionToken,
     CampusOrder order, {

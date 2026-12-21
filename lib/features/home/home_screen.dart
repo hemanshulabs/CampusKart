@@ -6,6 +6,7 @@ import '../../core/catalog/catalog_product.dart';
 import '../../core/catalog/catalog_category_icon.dart';
 import '../../core/config/app_theme.dart';
 import '../../core/auth/clerk_context.dart';
+import '../../core/notifications/push_notifications.dart';
 import '../catalog/data/staff_catalog_repository.dart';
 import '../catalog/discovery_screen.dart';
 import '../catalog/product_category_listing_screen.dart';
@@ -39,7 +40,13 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _catalogRepository = widget.catalogRepository ?? StaffCatalogRepository();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _loadCatalog());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _loadCatalog();
+      if (ModalRoute.of(context)?.isCurrent == true) {
+        PushNotifications.instance.onStaffHomeVisible();
+      }
+    });
   }
 
   Future<void> _loadCatalog() async {
@@ -351,6 +358,7 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           Expanded(
             child: InkWell(
+              borderRadius: BorderRadius.circular(12),
               onTap: () => Navigator.push(
                 context,
                 MaterialPageRoute(
@@ -372,12 +380,16 @@ class _HomeScreenState extends State<HomeScreen> {
                     SizedBox(width: 12),
                     Icon(Icons.search_rounded, color: KartColors.ink, size: 20),
                     SizedBox(width: 12),
-                    Text(
-                      'Search campus products',
-                      style: TextStyle(
-                        color: KartColors.muted,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
+                    Expanded(
+                      child: Text(
+                        'Search campus products',
+                        style: TextStyle(
+                          color: KartColors.muted,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                   ],
@@ -386,18 +398,23 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           const SizedBox(width: 12),
-          IconButton.filledTonal(
-            tooltip: 'Browse catalog filters',
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => DiscoveryScreen(
-                  repository: _catalogRepository,
-                  sessionToken: widget.sessionToken,
+          SizedBox(
+            height: 44,
+            width: 44,
+            child: IconButton.filledTonal(
+              tooltip: 'Browse catalog filters',
+              padding: EdgeInsets.zero,
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => DiscoveryScreen(
+                    repository: _catalogRepository,
+                    sessionToken: widget.sessionToken,
+                  ),
                 ),
               ),
+              icon: const Icon(Icons.tune_rounded, size: 20),
             ),
-            icon: const Icon(Icons.tune_rounded),
           ),
         ],
       ),

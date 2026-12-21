@@ -16,14 +16,20 @@ const statements = schema
   .filter(Boolean);
 const sql = neon(databaseUrl);
 
-for (const statement of statements) {
-  await sql.query(statement);
-}
-
 const placementFunction = await readFile(
   resolve(process.cwd(), 'src', 'db', 'order_placement.sql'),
   'utf8',
 );
-await sql.query(placementFunction);
+const integrations = await readFile(resolve(process.cwd(), 'src', 'db', 'integrations.sql'), 'utf8');
+const integrationStatements = integrations.split(/;\s*(?=\n|$)/).map((value) => value.trim()).filter(Boolean);
+const claimFunction = await readFile(resolve(process.cwd(), 'src', 'db', 'payment_claim.sql'), 'utf8');
+const fulfillment = await readFile(resolve('src/db/fulfillment.sql'), 'utf8');
+await sql.transaction((txn) => [
+  ...statements.map((statement) => txn.query(statement)),
+  txn.query(placementFunction),
+  ...integrationStatements.map((statement) => txn.query(statement)),
+  txn.query(claimFunction),
+  txn.query(fulfillment),
+]);
 
-console.log(`CampusKart schema applied: ${statements.length} statements and order placement function.`);
+console.log(`CampusKart schema applied atomically: ${statements.length + integrationStatements.length} statements and order/payment functions.`);

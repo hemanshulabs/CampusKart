@@ -38,7 +38,7 @@ export function canPerformOrderAction(
   if (action === 'cancel') return role === 'staff' || role === 'administrator';
   if (action === 'fulfill') {
     return role === 'administrator' ||
-      (role === 'supplier' && (nextStatus === 'preparing' || nextStatus === 'ready'));
+      (role === 'supplier' && ['accepted', 'rejected', 'preparing', 'ready', 'completed'].includes(nextStatus ?? ''));
   }
   return false;
 }
@@ -61,5 +61,5 @@ export function canAccessOrder(options: {
   if (options.role !== 'supplier' || !options.supplierId || options.itemSupplierIds.length === 0) {
     return false;
   }
-  return options.itemSupplierIds.every((supplierId) => supplierId === options.supplierId);
+  return options.itemSupplierIds.some((supplierId) => supplierId === options.supplierId);
 }

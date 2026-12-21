@@ -1,3 +1,5 @@
+import '../../core/orders/order_progress.dart';
+import 'supplier_order_actions.dart';
 import 'package:clerk_flutter/clerk_flutter.dart';
 import 'package:flutter/material.dart';
 
@@ -27,7 +29,8 @@ class SupplierDashboardScreen extends StatefulWidget {
       _SupplierDashboardScreenState();
 }
 
-class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
+class _SupplierDashboardScreenState extends State<SupplierDashboardScreen>
+    with OrderUpdates<SupplierDashboardScreen> {
   late final SupplierWorkspaceRepository _repository;
   bool _fetching = false;
   List<CampusOrder> _orders = const [];
@@ -37,6 +40,7 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
   @override
   void initState() {
     super.initState();
+    watchOrders(() => _loadOrders(silent: true));
     _repository = widget.repository ?? SupplierWorkspaceRepository();
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadOrders());
   }
@@ -51,22 +55,27 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
     return (await auth.sessionToken()).jwt;
   }
 
-  Future<void> _loadOrders() async {
+  Future<void> _loadOrders({bool silent = false}) async {
     if (!mounted || _fetching || _advancingOrderId != null) return;
+    if (silent && (_loading || _error != null)) return;
     _fetching = true;
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+    if (!silent) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       final orders = await _repository.assignedOrders(await _token());
-      if (!mounted) return;
+      if (!mounted || (silent && _advancingOrderId != null)) return;
+      if (silent) announceChanges(_orders, orders);
       setState(() {
         _orders = orders;
         _loading = false;
         _error = null;
       });
     } catch (error) {
+      if (silent && error is! CampusApiException) return;
       if (!mounted) return;
       setState(() {
         _loading = false;
@@ -89,14 +98,22 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
 
   String? _advancingOrderId;
 
-  Future<void> _advance(CampusOrder order) async {
+  Future<void> _advance(CampusOrder order, {bool reject = false}) async {
     if (nextSupplierOrderStatus(order.status) == null ||
         _advancingOrderId != null) {
       return;
     }
     setState(() => _advancingOrderId = order.id);
     try {
-      final updated = await _repository.advanceOrder(await _token(), order);
+      if (order.status == 'ready' && !await confirmPickup(context, order)) {
+        return;
+      }
+      if (!mounted) return;
+      final reason = reject ? await rejectionReason(context) : null;
+      if (!mounted || (reject && reason == null)) return;
+      final updated = reject
+          ? await _repository.reject(await _token(), order, reason!)
+          : await _repository.advanceOrder(await _token(), order);
       if (mounted) {
         setState(
           () => _orders = [
@@ -254,11 +271,7 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
   }
 
   Widget _orderCard(CampusOrder order) {
-    final next = order.status == 'accepted'
-        ? 'preparing'
-        : order.status == 'preparing'
-        ? 'ready'
-        : null;
+    final next = nextSupplierOrderStatus(order.status);
     return Material(
       color: KartColors.canvas,
       borderRadius: BorderRadius.circular(16),
@@ -291,7 +304,7 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                'Pickup: ${order.pickupLocation} • ${order.pickupWindow}',
+                'Pickup: ${order.pickupLocation} • ${order.pickupSchedule}',
                 style: const TextStyle(color: KartColors.muted, fontSize: 13),
               ),
               const SizedBox(height: 4),
@@ -302,6 +315,17 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
                   fontSize: 13,
                 ),
               ),
+              for (final part in order.portions) ...[
+                Text(part.items),
+                if (part.reason != null) Text(part.reason!),
+              ],
+              if (order.status == 'placed')
+                TextButton(
+                  onPressed: _advancingOrderId == null
+                      ? () => _advance(order, reject: true)
+                      : null,
+                  child: const Text('Reject order'),
+                ),
               if (next != null) ...[
                 const SizedBox(height: 10),
                 SizedBox(
@@ -322,7 +346,7 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
                             ),
                           )
                         : Text(
-                            'Mark $next',
+                            supplierAction(next, next),
                             style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
                   ),

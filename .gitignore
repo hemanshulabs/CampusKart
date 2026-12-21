@@ -40,6 +40,8 @@ migrate_working_dir/
 /server/.dev.vars.*
 !/server/.dev.vars.example
 /android/key.properties
+/android/app/google-services.json
+/server/firebase-service-account.json
 *.jks
 *.keystore
 /coverage/

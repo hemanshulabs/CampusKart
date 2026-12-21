@@ -1,3 +1,4 @@
+import '../../core/orders/order_progress.dart';
 import 'package:clerk_flutter/clerk_flutter.dart';
 import 'package:flutter/material.dart';
 
@@ -14,6 +15,7 @@ import 'admin_product_management_screen.dart';
 import 'admin_order_management_screen.dart';
 import 'admin_payment_reconciliation_screen.dart';
 import 'admin_audit_log_screen.dart';
+import 'admin_support_screen.dart';
 import '../auth/sign_in_screen.dart';
 import '../auth/get_started_screen.dart';
 
@@ -34,7 +36,8 @@ class AdminOrderOversightScreen extends StatefulWidget {
       _AdminOrderOversightScreenState();
 }
 
-class _AdminOrderOversightScreenState extends State<AdminOrderOversightScreen> {
+class _AdminOrderOversightScreenState extends State<AdminOrderOversightScreen>
+    with OrderUpdates<AdminOrderOversightScreen> {
   late final AdminOrderRepository _repository;
   bool _fetching = false;
   bool _signingOut = false;
@@ -45,6 +48,7 @@ class _AdminOrderOversightScreenState extends State<AdminOrderOversightScreen> {
   @override
   void initState() {
     super.initState();
+    watchOrders(() => _loadOrders(silent: true));
     _repository = widget.repository ?? AdminOrderRepository();
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadOrders());
   }
@@ -59,24 +63,29 @@ class _AdminOrderOversightScreenState extends State<AdminOrderOversightScreen> {
     return (await auth.sessionToken()).jwt;
   }
 
-  Future<void> _loadOrders() async {
+  Future<void> _loadOrders({bool silent = false}) async {
     if (!mounted || _fetching || _advancingOrderId != null || _signingOut) {
       return;
     }
+    if (silent && (_loading || _error != null)) return;
     _fetching = true;
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+    if (!silent) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       final orders = await _repository.list(await _token());
-      if (!mounted) return;
+      if (!mounted || (silent && _advancingOrderId != null)) return;
+      if (silent) announceChanges(_orders, orders);
       setState(() {
         _orders = orders;
         _loading = false;
         _error = null;
       });
     } catch (error) {
+      if (silent && error is! CampusApiException) return;
       if (!mounted) return;
       setState(() {
         _loading = false;
@@ -186,6 +195,7 @@ class _AdminOrderOversightScreenState extends State<AdminOrderOversightScreen> {
           enabled: !_signingOut,
           onSelected: _openTool,
           itemBuilder: (_) => const [
+            PopupMenuItem(value: 'support', child: Text('Support requests')),
             PopupMenuItem(value: 'audit', child: Text('Audit log')),
             PopupMenuItem(
               value: 'payments',
@@ -269,6 +279,7 @@ class _AdminOrderOversightScreenState extends State<AdminOrderOversightScreen> {
   void _openTool(String tool) {
     if (_signingOut) return;
     final Widget screen = switch (tool) {
+      'support' => const AdminSupportScreen(),
       'audit' => const AdminAuditLogScreen(),
       'payments' => const AdminPaymentReconciliationScreen(),
       'orders' => const AdminOrderManagementScreen(),
@@ -317,12 +328,14 @@ class _AdminOrderOversightScreenState extends State<AdminOrderOversightScreen> {
   }
 
   Widget _card(CampusOrder order) {
-    final canAdvance = const [
-      'placed',
-      'accepted',
-      'preparing',
-      'ready',
-    ].contains(order.status);
+    final canAdvance =
+        order.portions.isEmpty &&
+        const [
+          'placed',
+          'accepted',
+          'preparing',
+          'ready',
+        ].contains(order.status);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
@@ -351,6 +364,16 @@ class _AdminOrderOversightScreenState extends State<AdminOrderOversightScreen> {
             '${order.pickupLocation} • ${order.formattedTotal}',
             style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
           ),
+          if (order.pickupDate != null) Text(order.pickupSchedule),
+          if (order.alert != null)
+            Text(
+              order.alert!,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.error,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          OrderProgress(order, showActor: true),
           if (canAdvance) ...[
             const SizedBox(height: 10),
             SizedBox(

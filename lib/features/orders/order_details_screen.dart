@@ -1,3 +1,4 @@
+import '../../core/orders/order_progress.dart';
 import 'package:clerk_flutter/clerk_flutter.dart';
 import 'package:flutter/material.dart';
 
@@ -9,6 +10,7 @@ import '../cart/shopping_cart_screen.dart';
 import 'data/staff_order_repository.dart';
 import 'help_support_screen.dart';
 import 'order_tracking_screen.dart';
+import '../payments/order_payment_screen.dart';
 
 class OrderDetailsScreen extends StatefulWidget {
   const OrderDetailsScreen({
@@ -109,11 +111,30 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                 _buildHeader(),
                 const SizedBox(height: 12),
                 _buildStatusCard(),
+                OrderProgress(_order),
                 const SizedBox(height: 12),
-                _buildItemsCard(),
+                if (_order.portions.isEmpty)
+                  _buildItemsCard()
+                else
+                  _section(
+                    title: 'Order total',
+                    child: _line('Total', _order.formattedTotal, bold: true),
+                  ),
                 const SizedBox(height: 12),
                 _buildPickupCard(),
-                const SizedBox(height: 16),
+                OutlinedButton.icon(
+                  onPressed: _loading
+                      ? null
+                      : () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => OrderPaymentScreen(order: _order),
+                          ),
+                        ),
+                  icon: const Icon(Icons.payments_outlined, size: 20),
+                  label: const Text('Payment status and options'),
+                ),
+                const SizedBox(height: 12),
                 OutlinedButton.icon(
                   onPressed: _loading || _reordering || _order.items.isEmpty
                       ? null
@@ -123,10 +144,10 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                             builder: (_) => OrderTrackingScreen(order: _order),
                           ),
                         ),
-                  icon: const Icon(Icons.timeline_rounded),
+                  icon: const Icon(Icons.timeline_rounded, size: 20),
                   label: const Text('Track order'),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 FilledButton.icon(
                   onPressed: _loading || _reordering || _order.items.isEmpty
                       ? null
@@ -140,7 +161,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                             semanticsLabel: 'Adding to basket',
                           ),
                         )
-                      : const Icon(Icons.replay_rounded),
+                      : const Icon(Icons.replay_rounded, size: 20),
                   label: Text(_reordering ? 'Adding to basket…' : 'Reorder'),
                 ),
               ],
@@ -200,7 +221,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
   }
 
   Widget _buildHeader() => Container(
-    padding: const EdgeInsets.all(20),
+    padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
       color: KartColors.surface,
       borderRadius: BorderRadius.circular(16),
@@ -215,7 +236,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
         const SizedBox(height: 6),
         Text(
           _formatDate(_order.createdAt),
-          style: const TextStyle(color: KartColors.muted),
+          style: const TextStyle(color: KartColors.muted, fontSize: 13),
         ),
       ],
     ),
@@ -252,15 +273,13 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
   );
 
   Widget _buildPickupCard() => _section(
-    title: 'Pickup and payment',
+    title: 'Pickup details',
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _line('Collection point', _order.pickupLocation),
         const SizedBox(height: 10),
-        _line('Pickup window', _order.pickupWindow),
-        const SizedBox(height: 10),
-        _line('Payment', 'Pay at pickup'),
+        _line('Pickup window', _order.pickupSchedule),
       ],
     ),
   );
@@ -334,7 +353,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
   );
 
   Widget _section({required String title, required Widget child}) => Container(
-    padding: const EdgeInsets.all(20),
+    padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
       color: KartColors.surface,
       borderRadius: BorderRadius.circular(16),
@@ -344,9 +363,9 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
       children: [
         Text(
           title,
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         child,
       ],
     ),
@@ -393,6 +412,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
     'ready' => 'Ready for pickup',
     'completed' => 'Completed',
     'cancelled' => 'Cancelled',
+    'rejected' => 'Rejected',
     _ => status,
   };
 

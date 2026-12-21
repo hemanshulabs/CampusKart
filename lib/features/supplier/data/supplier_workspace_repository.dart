@@ -30,7 +30,22 @@ class SupplierWorkspaceRepository {
       sessionToken,
       order.id,
       next,
-      reason: 'Supplier fulfillment update',
+      reason: next == 'completed'
+          ? 'Pickup confirmed'
+          : 'Supplier fulfillment update',
+      collected: next == 'completed' && order.needsCash,
+    );
+  }
+
+  Future<CampusOrder> reject(String token, CampusOrder order, String reason) {
+    if (order.status != 'placed' || reason.trim().length < 3) {
+      throw StateError('A reason is required.');
+    }
+    return _apiClient.updateOrderStatus(
+      token,
+      order.id,
+      'rejected',
+      reason: reason.trim(),
     );
   }
 

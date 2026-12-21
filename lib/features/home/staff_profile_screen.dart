@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:clerk_flutter/clerk_flutter.dart';
 import '../../core/auth/campus_account.dart';
+import '../../core/auth/campus_api_client.dart';
 import '../../core/config/app_theme.dart';
+import '../../core/notifications/push_notifications.dart';
 import '../auth/data/campus_account_repository.dart';
 import '../auth/sign_in_screen.dart';
 import '../orders/help_support_screen.dart';
@@ -25,7 +27,9 @@ class _StaffProfileScreenState extends State<StaffProfileScreen> {
   late final _repository =
       widget.accountRepository ?? CampusAccountRepository();
   CampusAccount? _account;
-  bool _loading = true;
+  bool _loading = false;
+  bool _expired = false;
+  bool _signingOut = false;
   String? _error;
 
   @override
@@ -35,8 +39,9 @@ class _StaffProfileScreenState extends State<StaffProfileScreen> {
   }
 
   Future<void> _loadAccount() async {
-    if (!mounted) return;
+    if (!mounted || _loading || _signingOut) return;
     setState(() {
+      _expired = false;
       _loading = true;
       _error = null;
     });
@@ -56,11 +61,47 @@ class _StaffProfileScreenState extends State<StaffProfileScreen> {
       if (mounted) {
         setState(() {
           _account = null;
-          _error = 'Unable to load your account details. Please retry.';
+          _expired = error is CampusApiException && error.statusCode == 401;
+          _error = error is CampusApiException
+              ? switch (error.statusCode) {
+                  401 =>
+                    'Your session has expired. Sign in again to view your profile.',
+                  403 =>
+                    'Staff access is unavailable. Contact the CampusKart administrator.',
+                  _ =>
+                    'Account details are temporarily unavailable. Please retry.',
+                }
+              : 'Unable to connect. Check your network and retry.';
         });
       }
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _signOut() async {
+    if (_signingOut) return;
+    setState(() => _signingOut = true);
+    try {
+      final auth = ClerkAuth.of(context, listen: false);
+      await PushNotifications.instance.stop().timeout(
+        const Duration(seconds: 3),
+        onTimeout: () {},
+      );
+      await auth.signOut();
+      if (!mounted) return;
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const SignInScreen()),
+        (route) => false,
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Unable to sign out. Please retry.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _signingOut = false);
     }
   }
 
@@ -104,9 +145,15 @@ class _StaffProfileScreenState extends State<StaffProfileScreen> {
                   children: [
                     Text(_error!, textAlign: TextAlign.center),
                     FilledButton.tonalIcon(
-                      onPressed: _loadAccount,
-                      icon: const Icon(Icons.refresh_rounded),
-                      label: const Text('Retry'),
+                      onPressed: _signingOut
+                          ? null
+                          : _expired
+                          ? _signOut
+                          : _loadAccount,
+                      icon: Icon(
+                        _expired ? Icons.login : Icons.refresh_rounded,
+                      ),
+                      label: Text(_expired ? 'Sign in' : 'Retry'),
                     ),
                   ],
                 )
@@ -236,14 +283,7 @@ class _StaffProfileScreenState extends State<StaffProfileScreen> {
                 width: double.infinity,
                 height: 48,
                 child: OutlinedButton(
-                  onPressed: () async {
-                    await ClerkAuth.of(context, listen: false).signOut();
-                    if (!context.mounted) return;
-                    Navigator.of(context).pushAndRemoveUntil(
-                      MaterialPageRoute(builder: (_) => const SignInScreen()),
-                      (route) => false,
-                    );
-                  },
+                  onPressed: _signingOut ? null : _signOut,
                   style: OutlinedButton.styleFrom(
                     foregroundColor: KartColors.primary,
                     side: const BorderSide(
@@ -286,7 +326,7 @@ class _StaffProfileScreenState extends State<StaffProfileScreen> {
         Icons.keyboard_arrow_right_rounded,
         color: KartColors.muted,
       ),
-      onTap: onTap,
+      onTap: _account == null || _signingOut ? null : onTap,
     );
   }
 }

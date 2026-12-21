@@ -10,7 +10,7 @@ This runbook is a code-side operational baseline. It is not proof that productio
 | Database backup and restore | Database owner: pending | Neon/college database escalation: pending | Requires approved storage and access |
 | Staff/supplier support | Support owner: pending | CampusKart support contact: pending | Do not advertise until assigned |
 | Security incident lead | Incident owner: pending | College security escalation: pending | Requires written approval |
-| Payment reconciliation | Finance/operations owner: pending | Approved college process: pending | Pay-at-pickup only |
+| Payment reconciliation | Finance/operations owner: pending | Approved college process: pending | Pay-at-pickup; optional Razorpay test integration |
 
 Do not put names, phone numbers, secret values, connection strings, or Clerk tokens in this document.
 

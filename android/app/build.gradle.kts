@@ -9,6 +9,10 @@ plugins {
 }
 
 val keystoreProperties = Properties()
+// Keep the college demo buildable before the Firebase account is configured.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
 val keystorePropertiesFile = rootProject.file("key.properties")
 if (keystorePropertiesFile.exists()) {
     FileInputStream(keystorePropertiesFile).use { keystoreProperties.load(it) }

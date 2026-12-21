@@ -1,4 +1,4 @@
-export const auditSources = ['all', 'access', 'catalog', 'order'] as const;
+export const auditSources = ['all', 'access', 'catalog', 'order', 'payment', 'support'] as const;
 
 export type AuditSource = (typeof auditSources)[number];
 

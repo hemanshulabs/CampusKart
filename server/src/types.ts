@@ -11,6 +11,10 @@ export type RuntimeBindings = {
   ORDER_CUTOFF_LOCAL?: string;
   PICKUP_LOCATION?: string;
   PICKUP_WINDOW?: string;
+  RAZORPAY_KEY_ID?: string;
+  RAZORPAY_KEY_SECRET?: string;
+  RAZORPAY_WEBHOOK_SECRET?: string;
+  FIREBASE_SERVICE_ACCOUNT_JSON?: string;
 };
 
 export type AppEnv = {

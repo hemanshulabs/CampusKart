@@ -5,17 +5,19 @@ export const orderStatuses = [
   'ready',
   'completed',
   'cancelled',
+  'rejected',
 ] as const;
 
 export type OrderStatus = (typeof orderStatuses)[number];
 
 const allowedTransitions: Record<OrderStatus, readonly OrderStatus[]> = {
-  placed: ['accepted', 'cancelled'],
+  placed: ['accepted', 'rejected', 'cancelled'],
   accepted: ['preparing', 'cancelled'],
   preparing: ['ready', 'cancelled'],
-  ready: ['completed'],
+  ready: ['completed', 'cancelled'],
   completed: [],
   cancelled: [],
+  rejected: [],
 };
 
 export function isOrderStatus(value: string): value is OrderStatus {

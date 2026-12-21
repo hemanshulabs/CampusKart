@@ -52,6 +52,24 @@ class _FakeNotificationApiClient extends CampusApiClient {
 }
 
 void main() {
+  for (final code in [401, 403, 503]) {
+    testWidgets(
+      'profile handles status $code without showing stale account data',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: StaffProfileScreen(
+              sessionToken: () async =>
+                  throw CampusApiException('failed', statusCode: code),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text(code == 401 ? 'Sign in' : 'Retry'), findsOneWidget);
+        expect(find.text('Approved Staff'), findsNothing);
+      },
+    );
+  }
   test('account repository returns server-owned staff identity', () async {
     final api = _FakeAccountApiClient();
 

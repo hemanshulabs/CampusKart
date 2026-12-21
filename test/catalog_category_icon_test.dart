@@ -7,7 +7,7 @@ void main() {
     'starter categories use meaningful icons and unknown names have a fallback',
     () {
       expect(catalogCategoryIcon('Vegetables'), Icons.eco_outlined);
-      expect(catalogCategoryIcon('Fruits'), Icons.local_florist_outlined);
+      expect(catalogCategoryIcon('Fruits'), Icons.apple_outlined);
       expect(catalogCategoryIcon('Groceries'), Icons.shopping_bag_outlined);
       expect(catalogCategoryIcon('Beverages'), Icons.local_cafe_outlined);
       expect(catalogCategoryIcon('Stationery'), Icons.menu_book_outlined);

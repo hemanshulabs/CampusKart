@@ -35,16 +35,18 @@ class OrderSupportRepository {
   }
 
   Future<List<CampusSupportRequest>> getRequests(String sessionToken) async {
-    final response = await _client.get(
-      Uri.parse('${RuntimeConfig.apiBaseUrl}/support'),
-      headers: {
-        'Authorization': 'Bearer $sessionToken',
-        'Accept': 'application/json',
-      },
-    );
+    final response = await _client
+        .get(
+          Uri.parse('${RuntimeConfig.apiBaseUrl}/support'),
+          headers: {
+            'Authorization': 'Bearer $sessionToken',
+            'Accept': 'application/json',
+          },
+        )
+        .timeout(const Duration(seconds: 20));
     final body = response.body.isEmpty
         ? const <String, dynamic>{}
-        : jsonDecode(response.body) as Map<String, dynamic>;
+        : jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
     if (response.statusCode != 200) {
       throw CampusApiException(
         body['error'] as String? ?? 'Unable to load support requests.',
@@ -64,22 +66,24 @@ class OrderSupportRepository {
     required String issueType,
     required String message,
   }) async {
-    final response = await _client.post(
-      Uri.parse('${RuntimeConfig.apiBaseUrl}/support'),
-      headers: {
-        'Authorization': 'Bearer $sessionToken',
-        'Accept': 'application/json',
-        'Content-Type': 'application/json',
-      },
-      body: jsonEncode({
-        'orderId': orderId,
-        'issueType': issueType,
-        'message': message,
-      }),
-    );
+    final response = await _client
+        .post(
+          Uri.parse('${RuntimeConfig.apiBaseUrl}/support'),
+          headers: {
+            'Authorization': 'Bearer $sessionToken',
+            'Accept': 'application/json',
+            'Content-Type': 'application/json',
+          },
+          body: jsonEncode({
+            'orderId': orderId,
+            'issueType': issueType,
+            'message': message,
+          }),
+        )
+        .timeout(const Duration(seconds: 20));
     final body = response.body.isEmpty
         ? const <String, dynamic>{}
-        : jsonDecode(response.body) as Map<String, dynamic>;
+        : jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
     if (response.statusCode != 201) {
       throw CampusApiException(
         body['error'] as String? ?? 'Unable to submit your support request.',

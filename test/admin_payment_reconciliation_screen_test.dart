@@ -12,13 +12,16 @@ CampusReconciliationPayment _record(
   String id, {
   String status = 'pending',
   String? reference = 'existing-ref',
+  String method = 'pay_at_pickup',
+  String orderStatus = 'completed',
 }) => CampusReconciliationPayment(
   orderId: id,
   orderReference: 'CK-$id',
   totalMinor: 2500,
-  orderStatus: 'completed',
+  orderStatus: orderStatus,
   status: status,
   reference: reference,
+  method: method,
   updatedAt: DateTime(2026),
 );
 
@@ -93,6 +96,31 @@ Future<void> _edit(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('online records cannot use the manual reconciliation editor', (
+    tester,
+  ) async {
+    final repository = _Repository()
+      ..records = [
+        _record(
+          'first',
+          status: 'paid',
+          method: 'razorpay',
+          orderStatus: 'cancelled',
+        ),
+      ];
+    await _mount(tester, repository);
+    expect(find.textContaining('Refund review required'), findsOneWidget);
+    await tester.tap(find.text('CK-first'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Razorpay test payment: use the provider dashboard for refunds, then refresh payment status.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(repository.updates, 0);
+  });
   testWidgets('offline Retry keeps status selection', (tester) async {
     final repository = _Repository();
     await _mount(tester, repository);
@@ -222,7 +250,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save record'));
     await tester.pumpAndSettle();
-    expect(find.text('Enter an audit reason.'), findsOneWidget);
+    expect(
+      find.text('Enter an audit reason (min 3 characters).'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(repository.updates, 0);

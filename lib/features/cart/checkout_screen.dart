@@ -147,18 +147,22 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   Widget _buildContent(CampusCart cart) => ListView(
     physics: const AlwaysScrollableScrollPhysics(),
-    padding: const EdgeInsets.all(24),
+    padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
     children: [
       const Text(
         'Pickup Details',
-        style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
       ),
       const SizedBox(height: 16),
-      _infoCard(Icons.storefront_rounded, 'Main Canteen', '13:00 - 13:30'),
-      const SizedBox(height: 32),
+      _infoCard(
+        Icons.storefront_rounded,
+        'Campus pickup',
+        'Your confirmed collection point and pickup window appear after placing the order.',
+      ),
+      const SizedBox(height: 24),
       const Text(
         'Order Summary',
-        style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
       ),
       const SizedBox(height: 16),
       Container(
@@ -187,24 +191,25 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           ],
         ),
       ),
-      const SizedBox(height: 32),
+      const SizedBox(height: 24),
       _infoCard(
         Icons.payments_rounded,
         'Pay at pickup',
-        'Pay via college ID or cash when you collect your order.',
+        'Use the approved method at collection, or open Payment options after placing your order for a Razorpay test payment.',
       ),
     ],
   );
 
   Widget _infoCard(IconData icon, String title, String detail) => Container(
-    padding: const EdgeInsets.all(14),
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
     decoration: BoxDecoration(
       color: KartColors.canvas,
       borderRadius: BorderRadius.circular(12),
     ),
     child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, color: KartColors.primary),
+        Icon(icon, color: KartColors.primary, size: 20),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
@@ -212,7 +217,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             children: [
               Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
               const SizedBox(height: 3),
-              Text(detail, style: const TextStyle(color: KartColors.muted)),
+              Text(
+                detail,
+                style: const TextStyle(
+                  color: KartColors.muted,
+                  fontSize: 13,
+                  height: 1.35,
+                ),
+              ),
             ],
           ),
         ),

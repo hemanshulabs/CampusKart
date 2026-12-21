@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:campus_kart/core/auth/campus_api_client.dart';
 import 'package:campus_kart/core/notifications/campus_notification.dart';
+import 'package:campus_kart/core/notifications/push_notifications.dart';
 import 'package:campus_kart/features/home/data/notification_repository.dart';
 import 'package:campus_kart/features/home/notifications_screen.dart';
 import 'package:flutter/material.dart';
@@ -24,7 +25,7 @@ class _Repository extends NotificationRepository {
 
   @override
   Future<List<CampusNotification>> list(String sessionToken) async {
-    expect(sessionToken, 'staff-token');
+    expectSync(sessionToken, 'staff-token');
     loads++;
     if (loadFailure != null) throw loadFailure!;
     return notifications;
@@ -46,6 +47,49 @@ Widget _screen(_Repository repository) => MaterialApp(
 );
 
 void main() {
+  testWidgets(
+    'a visible inbox refreshes on push and releases its callback on close',
+    (tester) async {
+      final repository = _Repository();
+      final push = PushNotifications();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: NotificationsScreen(
+            sessionToken: () async => 'staff-token',
+            repository: repository,
+            push: push,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(repository.loads, 1);
+      repository.notifications.clear();
+      expect(push.refreshVisibleInbox!(), isTrue);
+      await tester.pumpAndSettle();
+      expect(repository.loads, 2);
+      expect(find.text('No order updates yet'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(push.refreshVisibleInbox, isNull);
+      await push.dispose();
+    },
+  );
+  testWidgets(
+    'missing Firebase setup explains the gap without breaking the inbox',
+    (tester) async {
+      await tester.pumpWidget(_screen(_Repository()));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Enable Android push notifications'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Firebase still needs setup. Your in-app order inbox remains available.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Ready for pickup'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
   testWidgets('retry recovers the inbox after connection loss', (tester) async {
     final repository = _Repository()
       ..loadFailure = const SocketException('offline');

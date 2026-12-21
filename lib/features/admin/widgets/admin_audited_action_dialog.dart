@@ -23,10 +23,12 @@ class AdminAuditedActionDialog<T> extends StatefulWidget {
     required this.actionLabel,
     required this.submit,
     this.nameLabel,
+    this.isResolution = false,
   });
   final String title;
   final String actionLabel;
   final String? nameLabel;
+  final bool isResolution;
   final Future<T> Function(String name, String reason) submit;
 
   @override
@@ -52,6 +54,10 @@ class _AdminAuditedActionDialogState<T>
     if (_saving) return;
     final name = _name.text.trim();
     final reason = _reason.text.trim();
+    if (widget.isResolution && (reason.length < 5 || reason.length > 1000)) {
+      setState(() => _error = 'Enter a resolution of 5 to 1000 characters.');
+      return;
+    }
     if ((widget.nameLabel != null && name.isEmpty) || reason.length < 3) {
       setState(
         () => _error = widget.nameLabel != null && name.isEmpty
@@ -103,10 +109,18 @@ class _AdminAuditedActionDialogState<T>
               enabled: !_saving,
               minLines: 2,
               maxLines: 4,
-              decoration: const InputDecoration(
-                labelText: 'Audit reason',
-                helperText: 'Required and recorded (min 3 characters).',
-              ),
+              maxLength: widget.isResolution ? 1000 : null,
+              decoration: widget.isResolution
+                  ? const InputDecoration(
+                      labelText: 'Resolution',
+                      helperText:
+                          'Visible to the staff member. Do not include private payment details.',
+                      helperMaxLines: 4,
+                    )
+                  : const InputDecoration(
+                      labelText: 'Audit reason',
+                      helperText: 'Required and recorded (min 3 characters).',
+                    ),
             ),
             if (_error != null) ...[
               const SizedBox(height: 12),

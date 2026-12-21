@@ -21,9 +21,15 @@ export const requireClerkSession: MiddlewareHandler<AppEnv> = async (
       publishableKey: runtime.publishableKey,
       ...(runtime.jwtKey ? { jwtKey: runtime.jwtKey } : {}),
     });
+    // Clerk's native development sessions can omit azp. Only allow this
+    // for bearer-only requests outside production, after SDK verification.
+    const nativeDemo = runtime.publishableKey.startsWith('pk_test_') &&
+      context.env?.APP_ENVIRONMENT !== 'production' &&
+      /^Bearer \S+$/i.test(context.req.header('Authorization') ?? '') &&
+      !context.req.raw.headers.has('Origin') && !context.req.raw.headers.has('Cookie');
     const state = await clerkClient.authenticateRequest(
       context.req.raw,
-      runtime.authorizedParties.length > 0
+      !nativeDemo && runtime.authorizedParties.length > 0
         ? { authorizedParties: runtime.authorizedParties }
         : undefined,
     );
@@ -33,7 +39,9 @@ export const requireClerkSession: MiddlewareHandler<AppEnv> = async (
     }
 
     const auth = state.toAuth();
-    if (!auth.userId) {
+    const party = auth.sessionClaims?.azp;
+    if (!auth.userId || (nativeDemo && runtime.authorizedParties.length > 0 &&
+      party !== undefined && !runtime.authorizedParties.includes(party))) {
       return context.json({ error: 'Unauthorized' }, 401);
     }
 
