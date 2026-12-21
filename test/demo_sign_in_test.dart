@@ -5,6 +5,7 @@ void main() {
   const emails = {
     'staff': 'person1@example.com',
     'supplier': 'person2@example.com',
+    'supplier2': 'person4@example.com',
     'admin': 'person3@example.com',
   };
   String resolve(String input, {bool debug = true, String key = 'pk_test_x'}) =>
@@ -19,6 +20,9 @@ void main() {
 
   test('ordinary identifiers and unconfigured builds are unchanged', () {
     expect(resolve('staff@example.com'), 'staff@example.com');
+    expect(resolve('supplier2', debug: false), 'supplier2');
+    expect(resolve('supplier2', key: 'pk_live_x'), 'supplier2');
+    expect(resolve('supplier20'), 'supplier20');
     expect(resolve('admin', debug: false), 'admin');
     expect(resolve('admin', key: 'pk_live_x'), 'admin');
     expect(

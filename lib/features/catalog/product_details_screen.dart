@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../core/auth/campus_api_client.dart';
 import '../../core/catalog/catalog_product.dart';
 import '../../core/config/app_theme.dart';
+import '../../core/widgets/kart_ui.dart';
 import '../auth/sign_in_screen.dart';
 import '../cart/data/staff_cart_repository.dart';
 import 'data/staff_catalog_repository.dart';
@@ -83,21 +84,13 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
         _quantity,
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Added to your basket.')));
+      KartToast.success(context, 'Added to your basket.');
     } on CampusApiException catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(error.message)));
-      }
+      if (mounted) KartToast.error(context, error.message);
     } catch (error) {
       debugPrint('CampusKart add-to-basket failed: $error');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Unable to update your basket.')),
-        );
+        KartToast.error(context, 'Unable to update your basket.');
       }
     } finally {
       if (mounted) setState(() => _adding = false);
@@ -142,13 +135,14 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
         children: [
           SizedBox(
             height: 270,
+            width: double.infinity,
             child: product.imageUrl == null
-                ? const ColoredBox(
-                    color: KartColors.canvas,
-                    child: Center(
+                ? ColoredBox(
+                    color: KartColors.subtle,
+                    child: const Center(
                       child: Icon(
                         Icons.shopping_basket_outlined,
-                        size: 92,
+                        size: 84,
                         color: KartColors.muted,
                         semanticLabel: 'No product image',
                       ),
@@ -160,7 +154,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                     semanticLabel: 'Product image for ${product.name}',
                     errorBuilder: (context, error, stackTrace) =>
                         const ColoredBox(
-                          color: KartColors.canvas,
+                          color: KartColors.subtle,
                           child: Center(
                             child: Icon(
                               Icons.broken_image_outlined,
@@ -171,7 +165,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                   ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(22, 22, 22, 30),
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -181,29 +175,30 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                     color: KartColors.primary,
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
-                    letterSpacing: 1,
+                    letterSpacing: 0.9,
                   ),
                 ),
                 const SizedBox(height: 8),
                 Text(
                   product.name,
                   style: const TextStyle(
-                    fontSize: 28,
-                    height: 1.1,
+                    fontSize: 26,
+                    height: 1.12,
                     fontWeight: FontWeight.w800,
-                    letterSpacing: -.6,
+                    letterSpacing: -0.6,
                   ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 Text(
                   '${product.formattedPrice} / ${product.unit}',
                   style: const TextStyle(
-                    color: KartColors.primary,
+                    color: KartColors.ink,
                     fontSize: 21,
                     fontWeight: FontWeight.w800,
+                    fontFeatures: [FontFeature.tabularFigures()],
                   ),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 18),
                 Text(
                   product.description?.trim().isNotEmpty == true
                       ? product.description!
@@ -214,38 +209,19 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                     height: 1.55,
                   ),
                 ),
-                const SizedBox(height: 22),
+                const SizedBox(height: 20),
                 Semantics(
                   label: inStock
                       ? 'Stock status: ${product.stockQuantity} available for campus pickup'
                       : 'Stock status: Currently out of stock',
-                  child: Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: inStock
-                          ? const Color(0xFFE8F3EF)
-                          : const Color(0xFFFFF0EE),
-                      borderRadius: BorderRadius.circular(15),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          inStock
-                              ? Icons.check_circle_outline_rounded
-                              : Icons.remove_circle_outline_rounded,
-                          color: inStock
-                              ? Colors.green.shade700
-                              : KartColors.primary,
-                        ),
-                        const SizedBox(width: 10),
-                        Text(
-                          inStock
-                              ? '${product.stockQuantity} available for campus pickup'
-                              : 'Currently out of stock',
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                      ],
-                    ),
+                  child: KartBanner(
+                    tone: inStock ? KartTone.success : KartTone.danger,
+                    icon: inStock
+                        ? Icons.check_circle_outline_rounded
+                        : Icons.remove_circle_outline_rounded,
+                    message: inStock
+                        ? '${product.stockQuantity} available for campus pickup'
+                        : 'Currently out of stock',
                   ),
                 ),
               ],
@@ -259,41 +235,19 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   Widget _buildBottomAction() {
     final product = _product!;
     final inStock = product.stockQuantity > 0;
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 10, 18, 14),
-        child: Row(
-          children: [
-            Container(
-              decoration: BoxDecoration(
-                color: KartColors.canvas,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Row(
-                children: [
-                  IconButton(
-                    tooltip: 'Decrease quantity',
-                    onPressed: _quantity > 1
-                        ? () => setState(() => _quantity--)
-                        : null,
-                    icon: const Icon(Icons.remove_rounded),
-                  ),
-                  Text(
-                    '$_quantity',
-                    style: const TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                  IconButton(
-                    tooltip: 'Increase quantity',
-                    onPressed: inStock && _quantity < product.stockQuantity
-                        ? () => setState(() => _quantity++)
-                        : null,
-                    icon: const Icon(Icons.add_rounded),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
+    return KartBottomDock(
+      child: Row(
+        children: [
+          KartQuantityStepper(
+            quantity: _quantity,
+            canIncrease: inStock && _quantity < product.stockQuantity,
+            enabled: !_adding,
+            onChanged: (value) => setState(() => _quantity = value),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: SizedBox(
+              height: 48,
               child: FilledButton(
                 onPressed: inStock && !_adding ? _addToCart : null,
                 child: _adding
@@ -302,66 +256,46 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                         height: 20,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
+                          color: Colors.white,
                           semanticsLabel: 'Adding to basket',
                         ),
                       )
-                    : const Text('Add to basket'),
+                    : Text(inStock ? 'Add to basket' : 'Out of stock'),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildError() {
     final isExpired = _error!.contains('session has expired');
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              isExpired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
-              size: 42,
-              color: KartColors.muted,
-              semanticLabel: isExpired
-                  ? 'Session expired'
-                  : 'Product details unavailable',
-            ),
-            const SizedBox(height: 14),
-            Text(
-              _error!,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: KartColors.muted, height: 1.45),
-            ),
-            const SizedBox(height: 18),
-            FilledButton.tonalIcon(
-              onPressed: isExpired
-                  ? () async {
-                      await ClerkAuth.of(context, listen: false).signOut();
-                      if (!mounted) return;
-                      Navigator.of(context).pushAndRemoveUntil(
-                        MaterialPageRoute(builder: (_) => const SignInScreen()),
-                        (route) => false,
-                      );
-                    }
-                  : () {
-                      setState(() {
-                        _loading = true;
-                        _error = null;
-                      });
-                      _loadProduct();
-                    },
-              icon: Icon(
-                isExpired ? Icons.login_rounded : Icons.refresh_rounded,
-              ),
-              label: Text(isExpired ? 'Sign in' : 'Retry'),
-            ),
-          ],
-        ),
-      ),
+    return KartStateView(
+      icon: isExpired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
+      tone: isExpired ? KartTone.warning : KartTone.neutral,
+      semanticLabel: isExpired
+          ? 'Session expired'
+          : 'Product details unavailable',
+      message: _error!,
+      actionLabel: isExpired ? 'Sign in' : 'Retry',
+      actionIcon: isExpired ? Icons.login_rounded : Icons.refresh_rounded,
+      onAction: isExpired
+          ? () async {
+              await ClerkAuth.of(context, listen: false).signOut();
+              if (!mounted) return;
+              Navigator.of(context).pushAndRemoveUntil(
+                MaterialPageRoute(builder: (_) => const SignInScreen()),
+                (route) => false,
+              );
+            }
+          : () {
+              setState(() {
+                _loading = true;
+                _error = null;
+              });
+              _loadProduct();
+            },
     );
   }
 }

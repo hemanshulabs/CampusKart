@@ -37,7 +37,7 @@ class ClerkRegistrationIdentity implements RegistrationIdentity {
     final missing = auth.signUp?.missingFields;
     if (missing != null && missing.isNotEmpty) {
       throw StateError(
-        'Clerk requires additional fields. Configure email/password registration with email-code verification.',
+        'Additional account details are required. Contact the CampusKart administrator.',
       );
     }
     return false;

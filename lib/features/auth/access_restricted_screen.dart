@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+
 import '../../core/config/app_theme.dart';
+import '../../core/widgets/kart_ui.dart';
+import 'access_information_screen.dart';
 
 class AccessRestrictedScreen extends StatelessWidget {
   final bool isNetworkIssue;
@@ -12,93 +15,89 @@ class AccessRestrictedScreen extends StatelessWidget {
       backgroundColor: KartColors.surface,
       appBar: AppBar(
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: KartColors.ink),
+          tooltip: 'Back',
+          icon: const Icon(Icons.arrow_back_rounded),
           onPressed: () => Navigator.pop(context),
         ),
       ),
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+          padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Container(
-                height: 80,
-                width: 80,
-                decoration: BoxDecoration(
-                  color: KartColors.canvas,
-                  shape: BoxShape.circle,
-                ),
-                child: Semantics(
-                  label: isNetworkIssue
-                      ? 'Campus network unavailable'
-                      : 'Access blocked',
-                  child: Icon(
-                    isNetworkIssue
-                        ? Icons.wifi_off_rounded
-                        : Icons.block_rounded,
-                    size: 40,
-                    color: KartColors.primary,
+              const Spacer(),
+              Center(
+                child: Container(
+                  height: 76,
+                  width: 76,
+                  decoration: const BoxDecoration(
+                    color: KartColors.primarySoft,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Semantics(
+                    label: isNetworkIssue
+                        ? 'Campus network unavailable'
+                        : 'Access blocked',
+                    child: Icon(
+                      isNetworkIssue
+                          ? Icons.wifi_off_rounded
+                          : Icons.block_rounded,
+                      size: 36,
+                      color: KartColors.primary,
+                    ),
                   ),
                 ),
               ),
-              const SizedBox(height: 32),
+              const SizedBox(height: 24),
               Text(
                 isNetworkIssue
                     ? 'Campus Network Required'
                     : 'Access Restricted',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: -0.5,
+                  fontSize: 26,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.6,
                   color: KartColors.ink,
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               Text(
                 isNetworkIssue
                     ? 'CampusKart can only be accessed while connected to the K. K. Wagh College network or through the approved VPN.'
-                    : 'Your account has not been authorized for access to the private staff shop. If you believe this is a mistake, please contact the administration.',
+                    : 'Your account has not been authorized for access to the private staff shop. If you believe this is a mistake, contact the campus administrator.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                  fontSize: 16,
+                  fontSize: 15,
                   height: 1.5,
                   color: KartColors.muted,
                 ),
               ),
+              const SizedBox(height: 24),
+              KartBanner(
+                tone: KartTone.neutral,
+                message: isNetworkIssue
+                    ? 'Switch to campus Wi-Fi or your approved VPN, then return and try again.'
+                    : 'Approved accounts open automatically once verified by an administrator.',
+              ),
               const Spacer(),
               SizedBox(
-                height: 56,
+                height: 50,
                 child: FilledButton(
                   onPressed: () => Navigator.pop(context),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: KartColors.primary,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(28),
-                    ),
-                  ),
-                  child: const Text(
-                    'Return to Sign In',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-                  ),
+                  child: const Text('Return to Sign In'),
                 ),
               ),
-              const SizedBox(height: 16),
-              if (!isNetworkIssue)
-                Center(
-                  child: TextButton(
-                    onPressed: () {},
-                    child: const Text(
-                      'Request Access',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: KartColors.ink,
-                      ),
-                    ),
-                  ),
+              if (!isNetworkIssue) ...[
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: () => Navigator.of(
+                    context,
+                  ).pushNamed(AccessInformationScreen.routeName),
+                  child: const Text('View access help'),
                 ),
+              ],
             ],
           ),
         ),

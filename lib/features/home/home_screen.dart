@@ -7,10 +7,13 @@ import '../../core/catalog/catalog_category_icon.dart';
 import '../../core/config/app_theme.dart';
 import '../../core/auth/clerk_context.dart';
 import '../../core/notifications/push_notifications.dart';
+import '../../core/widgets/kart_ui.dart';
 import '../catalog/data/staff_catalog_repository.dart';
 import '../catalog/discovery_screen.dart';
 import '../catalog/product_category_listing_screen.dart';
+import '../catalog/product_details_screen.dart';
 import '../catalog/product_search_results_screen.dart';
+import '../orders/help_support_screen.dart';
 import '../orders/order_history_screen.dart';
 import '../cart/shopping_cart_screen.dart';
 import '../auth/sign_in_screen.dart';
@@ -56,7 +59,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final auth = sessionToken == null ? clerkAuthOrNull(context) : null;
       if (sessionToken == null && auth == null) {
         throw StateError(
-          'Clerk authentication is unavailable in this preview.',
+          'Sign-in is unavailable right now. Please reopen the app.',
         );
       }
       final token = sessionToken != null
@@ -89,7 +92,8 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: KartColors.surface,
+      backgroundColor: KartColors.canvas,
+      drawer: _buildDrawer(),
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: _loadCatalog,
@@ -101,19 +105,23 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const SizedBox(height: 12),
-                    _buildSearchBar(),
-                    const SizedBox(height: 24),
-                    _buildMainCategories(),
-                    const Divider(
-                      height: 32,
-                      thickness: 8,
-                      color: KartColors.canvas,
+                    Container(
+                      color: KartColors.surface,
+                      padding: const EdgeInsets.only(top: 10, bottom: 18),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _buildSearchBar(),
+                          const SizedBox(height: 18),
+                          _buildMainCategories(),
+                        ],
+                      ),
                     ),
+                    const SizedBox(height: 20),
                     _buildSectionHeader('Available campus products'),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 12),
                     _buildProductList(),
-                    const SizedBox(height: 32),
+                    const SizedBox(height: 28),
                   ],
                 ),
               ),
@@ -124,6 +132,104 @@ class _HomeScreenState extends State<HomeScreen> {
       bottomNavigationBar: _buildBottomNav(),
     );
   }
+
+  Widget _buildDrawer() => KartDrawer(
+    workspaceLabel: 'Staff workspace',
+    sections: [
+      KartDrawerSection(
+        heading: 'Browse',
+        items: [
+          KartDrawerItem(
+            icon: Icons.storefront_rounded,
+            label: 'Shop',
+            selected: true,
+            onTap: () => Navigator.pop(context),
+          ),
+          KartDrawerItem(
+            icon: Icons.grid_view_rounded,
+            label: 'Full catalog',
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => DiscoveryScreen(
+                    repository: _catalogRepository,
+                    sessionToken: widget.sessionToken,
+                  ),
+                ),
+              );
+            },
+          ),
+          KartDrawerItem(
+            icon: Icons.shopping_cart_outlined,
+            label: 'Your basket',
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const ShoppingCartScreen()),
+              );
+            },
+          ),
+        ],
+      ),
+      KartDrawerSection(
+        heading: 'Orders & updates',
+        items: [
+          KartDrawerItem(
+            icon: Icons.receipt_long_rounded,
+            label: 'Orders',
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const OrderHistoryScreen()),
+              );
+            },
+          ),
+          KartDrawerItem(
+            icon: Icons.notifications_none_rounded,
+            label: 'Notifications',
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const NotificationsScreen()),
+              );
+            },
+          ),
+          KartDrawerItem(
+            icon: Icons.help_outline_rounded,
+            label: 'Help & Support',
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const HelpSupportScreen()),
+              );
+            },
+          ),
+        ],
+      ),
+      KartDrawerSection(
+        heading: 'Account',
+        items: [
+          KartDrawerItem(
+            icon: Icons.person_outline_rounded,
+            label: 'My Profile',
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const StaffProfileScreen()),
+              );
+            },
+          ),
+        ],
+      ),
+    ],
+  );
 
   Widget _buildProductList() {
     if (_catalogLoading) {
@@ -210,77 +316,89 @@ class _HomeScreenState extends State<HomeScreen> {
         separatorBuilder: (context, index) => const SizedBox(width: 12),
         itemBuilder: (context, index) {
           final product = _products[index];
+          final inStock = product.stockQuantity > 0;
           return SizedBox(
-            width: 180,
-            child: Card(
-              margin: EdgeInsets.zero,
-              clipBehavior: Clip.antiAlias,
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Container(
-                        width: double.infinity,
-                        decoration: BoxDecoration(
-                          color: KartColors.canvas,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: product.imageUrl == null
-                            ? const Icon(
-                                Icons.shopping_basket_outlined,
-                                size: 44,
-                                color: KartColors.muted,
-                                semanticLabel: 'No product image',
-                              )
-                            : Image.network(
-                                product.imageUrl!,
-                                fit: BoxFit.cover,
-                                semanticLabel:
-                                    'Product image for ${product.name}',
-                                errorBuilder: (context, error, stackTrace) =>
-                                    const Center(
-                                      child: Icon(
-                                        Icons.broken_image_outlined,
-                                        semanticLabel:
-                                            'Failed to load product image',
-                                      ),
-                                    ),
-                              ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      product.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${product.formattedPrice} / ${product.unit}',
-                      style: const TextStyle(
-                        color: KartColors.muted,
-                        fontSize: 12,
-                      ),
-                    ),
-                    Semantics(
-                      label: product.stockQuantity > 0
-                          ? 'Stock status: In stock'
-                          : 'Stock status: Out of stock',
-                      child: Text(
-                        product.stockQuantity > 0 ? 'In stock' : 'Out of stock',
-                        style: TextStyle(
-                          color: product.stockQuantity > 0
-                              ? Colors.green.shade700
-                              : KartColors.primary,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ),
-                  ],
+            width: 176,
+            child: KartCard(
+              padding: const EdgeInsets.all(10),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => ProductDetailsScreen(
+                    productId: product.id,
+                    repository: _catalogRepository,
+                    sessionToken: widget.sessionToken,
+                  ),
                 ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Container(
+                      width: double.infinity,
+                      clipBehavior: Clip.antiAlias,
+                      decoration: BoxDecoration(
+                        color: KartColors.subtle,
+                        borderRadius: BorderRadius.circular(KartRadii.md),
+                      ),
+                      child: product.imageUrl == null
+                          ? const Icon(
+                              Icons.shopping_basket_outlined,
+                              size: 40,
+                              color: KartColors.muted,
+                              semanticLabel: 'No product image',
+                            )
+                          : Image.network(
+                              product.imageUrl!,
+                              fit: BoxFit.cover,
+                              semanticLabel:
+                                  'Product image for ${product.name}',
+                              errorBuilder: (context, error, stackTrace) =>
+                                  const Center(
+                                    child: Icon(
+                                      Icons.broken_image_outlined,
+                                      semanticLabel:
+                                          'Failed to load product image',
+                                    ),
+                                  ),
+                            ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    product.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13.5,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${product.formattedPrice} / ${product.unit}',
+                    style: const TextStyle(
+                      color: KartColors.muted,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Semantics(
+                    label: inStock
+                        ? 'Stock status: In stock'
+                        : 'Stock status: Out of stock',
+                    child: Text(
+                      inStock ? 'In stock' : 'Out of stock',
+                      style: TextStyle(
+                        color: inStock ? KartColors.success : KartColors.danger,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           );
@@ -293,38 +411,47 @@ class _HomeScreenState extends State<HomeScreen> {
     return SliverAppBar(
       automaticallyImplyLeading: false,
       backgroundColor: KartColors.surface,
+      surfaceTintColor: Colors.transparent,
       elevation: 0,
       pinned: true,
+      leadingWidth: 56,
+      leading: Center(
+        child: Builder(
+          builder: (scaffoldContext) => KartIconCircleButton(
+            tooltip: 'Open menu',
+            icon: Icons.menu_rounded,
+            size: 38,
+            onPressed: () => Scaffold.of(scaffoldContext).openDrawer(),
+          ),
+        ),
+      ),
+      titleSpacing: 6,
       title: Semantics(
         label: 'Pickup location: K. K. Wagh Campus',
         child: const Row(
           children: [
-            Icon(Icons.location_on, color: KartColors.ink, size: 20),
-            SizedBox(width: 8),
-            Text(
-              'K. K. Wagh Campus',
-              style: TextStyle(
-                color: KartColors.ink,
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
+            Icon(Icons.location_on, color: KartColors.primary, size: 18),
+            SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                'K. K. Wagh Campus',
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: KartColors.ink,
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.25,
+                ),
               ),
-            ),
-            SizedBox(width: 4),
-            Icon(
-              Icons.keyboard_arrow_down_rounded,
-              color: KartColors.ink,
-              size: 20,
             ),
           ],
         ),
       ),
       actions: [
-        IconButton(
+        KartIconCircleButton(
           tooltip: 'Notifications',
-          icon: const Icon(
-            Icons.notifications_none_rounded,
-            color: KartColors.ink,
-          ),
+          icon: Icons.notifications_none_rounded,
+          size: 38,
           onPressed: () {
             Navigator.push(
               context,
@@ -334,9 +461,11 @@ class _HomeScreenState extends State<HomeScreen> {
             );
           },
         ),
-        IconButton(
+        const SizedBox(width: 8),
+        KartIconCircleButton(
           tooltip: 'Shopping Cart',
-          icon: const Icon(Icons.shopping_cart_outlined, color: KartColors.ink),
+          icon: Icons.shopping_cart_outlined,
+          size: 38,
           onPressed: () {
             Navigator.push(
               context,
@@ -346,7 +475,7 @@ class _HomeScreenState extends State<HomeScreen> {
             );
           },
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 12),
       ],
     );
   }
@@ -358,7 +487,7 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           Expanded(
             child: InkWell(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(KartRadii.pill),
               onTap: () => Navigator.push(
                 context,
                 MaterialPageRoute(
@@ -370,16 +499,16 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               child: Container(
-                height: 44,
+                height: 46,
                 decoration: BoxDecoration(
-                  color: KartColors.canvas,
-                  borderRadius: BorderRadius.circular(12),
+                  color: KartColors.subtle,
+                  borderRadius: BorderRadius.circular(KartRadii.pill),
                 ),
                 child: const Row(
                   children: [
-                    SizedBox(width: 12),
+                    SizedBox(width: 16),
                     Icon(Icons.search_rounded, color: KartColors.ink, size: 20),
-                    SizedBox(width: 12),
+                    SizedBox(width: 10),
                     Expanded(
                       child: Text(
                         'Search campus products',
@@ -397,23 +526,19 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ),
-          const SizedBox(width: 12),
-          SizedBox(
-            height: 44,
-            width: 44,
-            child: IconButton.filledTonal(
-              tooltip: 'Browse catalog filters',
-              padding: EdgeInsets.zero,
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => DiscoveryScreen(
-                    repository: _catalogRepository,
-                    sessionToken: widget.sessionToken,
-                  ),
+          const SizedBox(width: 10),
+          KartIconCircleButton(
+            tooltip: 'Browse catalog filters',
+            icon: Icons.tune_rounded,
+            size: 46,
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => DiscoveryScreen(
+                  repository: _catalogRepository,
+                  sessionToken: widget.sessionToken,
                 ),
               ),
-              icon: const Icon(Icons.tune_rounded, size: 20),
             ),
           ),
         ],
@@ -424,7 +549,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildMainCategories() {
     if (_catalogLoading) {
       return const SizedBox(
-        height: 80,
+        height: 84,
         child: Center(
           child: CircularProgressIndicator(
             semanticsLabel: 'Loading catalog categories',
@@ -447,43 +572,53 @@ class _HomeScreenState extends State<HomeScreen> {
         itemCount: _categories.length,
         itemBuilder: (context, index) {
           final category = _categories[index];
-          return InkWell(
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => ProductCategoryListingScreen(
-                  categoryName: category.name,
-                  repository: _catalogRepository,
-                  sessionToken: widget.sessionToken,
+          final tint = kartCategoryTint(category.name);
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(KartRadii.md),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => ProductCategoryListingScreen(
+                    categoryName: category.name,
+                    repository: _catalogRepository,
+                    sessionToken: widget.sessionToken,
+                  ),
                 ),
               ),
-            ),
-            child: SizedBox(
-              width: 96,
-              child: Column(
-                children: [
-                  Container(
-                    height: 52,
-                    width: 52,
-                    decoration: BoxDecoration(
-                      color: KartColors.canvas,
-                      borderRadius: BorderRadius.circular(12),
+              child: SizedBox(
+                width: 80,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      height: 54,
+                      width: 54,
+                      decoration: BoxDecoration(
+                        color: tint.background,
+                        borderRadius: BorderRadius.circular(KartRadii.lg),
+                      ),
+                      child: catalogCategoryIconView(
+                        category.name,
+                        size: 24,
+                        color: tint.foreground,
+                      ),
                     ),
-                    child: catalogCategoryIconView(category.name),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    category.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: KartColors.ink,
+                    const SizedBox(height: 6),
+                    Text(
+                      category.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: KartColors.ink,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           );
@@ -495,31 +630,18 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildSectionHeader(String title) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.5,
+      child: KartSectionHeader(
+        title: title,
+        actionLabel: 'See all',
+        onAction: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => DiscoveryScreen(
+              repository: _catalogRepository,
+              sessionToken: widget.sessionToken,
             ),
           ),
-          Container(
-            height: 28,
-            width: 28,
-            decoration: const BoxDecoration(
-              color: KartColors.canvas,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.arrow_forward_rounded,
-              size: 16,
-              color: KartColors.ink,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -527,11 +649,17 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildBottomNav() {
     return Container(
       decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: KartColors.line, width: 0.5)),
+        color: KartColors.surface,
+        border: Border(top: BorderSide(color: KartColors.line, width: 0.8)),
       ),
-      child: BottomNavigationBar(
-        currentIndex: _currentIndex,
-        onTap: (index) {
+      child: NavigationBar(
+        selectedIndex: _currentIndex,
+        backgroundColor: KartColors.surface,
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: KartColors.primarySoft,
+        height: 66,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        onDestinationSelected: (index) {
           if (index == 1) {
             Navigator.push(
               context,
@@ -555,47 +683,34 @@ class _HomeScreenState extends State<HomeScreen> {
             );
           }
         },
-        type: BottomNavigationBarType.fixed,
-        backgroundColor: KartColors.surface,
-        selectedItemColor: KartColors.primary,
-        unselectedItemColor: KartColors.muted,
-        selectedFontSize: 11,
-        unselectedFontSize: 11,
-        selectedLabelStyle: const TextStyle(
-          fontWeight: FontWeight.w700,
-          fontFamily: 'CampusSans',
-        ),
-        unselectedLabelStyle: const TextStyle(
-          fontWeight: FontWeight.w500,
-          fontFamily: 'CampusSans',
-        ),
-        items: const [
-          BottomNavigationBarItem(
-            icon: Padding(
-              padding: EdgeInsets.only(bottom: 4),
-              child: Icon(Icons.storefront_rounded),
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.storefront_outlined, color: KartColors.muted),
+            selectedIcon: Icon(
+              Icons.storefront_rounded,
+              color: KartColors.primary,
             ),
             label: 'Shop',
           ),
-          BottomNavigationBarItem(
-            icon: Padding(
-              padding: EdgeInsets.only(bottom: 4),
-              child: Icon(Icons.receipt_long_rounded),
+          NavigationDestination(
+            icon: Icon(Icons.receipt_long_outlined, color: KartColors.muted),
+            selectedIcon: Icon(
+              Icons.receipt_long_rounded,
+              color: KartColors.primary,
             ),
             label: 'Orders',
           ),
-          BottomNavigationBarItem(
-            icon: Padding(
-              padding: EdgeInsets.only(bottom: 4),
-              child: Icon(Icons.shopping_cart_outlined),
+          NavigationDestination(
+            icon: Icon(Icons.shopping_cart_outlined, color: KartColors.muted),
+            selectedIcon: Icon(
+              Icons.shopping_cart_rounded,
+              color: KartColors.primary,
             ),
             label: 'Cart',
           ),
-          BottomNavigationBarItem(
-            icon: Padding(
-              padding: EdgeInsets.only(bottom: 4),
-              child: Icon(Icons.person_outline_rounded),
-            ),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline_rounded, color: KartColors.muted),
+            selectedIcon: Icon(Icons.person_rounded, color: KartColors.primary),
             label: 'Profile',
           ),
         ],

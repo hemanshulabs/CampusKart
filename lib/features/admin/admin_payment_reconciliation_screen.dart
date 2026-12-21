@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/admin/campus_reconciliation_payment.dart';
 import '../../core/auth/campus_api_client.dart';
 import '../../core/config/app_theme.dart';
+import '../../core/widgets/kart_ui.dart';
 import 'data/admin_payment_repository.dart';
 import '../auth/sign_in_screen.dart';
 
@@ -83,12 +84,9 @@ class _AdminPaymentReconciliationScreenState
 
   Future<void> _edit(CampusReconciliationPayment record) async {
     if (record.method == 'razorpay') {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Razorpay test payment: use the provider dashboard for refunds, then refresh payment status.',
-          ),
-        ),
+      KartToast.info(
+        context,
+        'Online test payment: process refunds in the payment dashboard, then refresh status.',
       );
       return;
     }
@@ -173,30 +171,11 @@ class _AdminPaymentReconciliationScreenState
             ),
     ),
   );
-  Widget _intro() => Container(
-    padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(
-      color: KartColors.ink,
-      borderRadius: BorderRadius.circular(18),
-    ),
-    child: const Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Pay-at-pickup reconciliation',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 19,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        SizedBox(height: 6),
-        Text(
-          'Record settlement or refunds without collecting card details.',
-          style: TextStyle(color: Colors.white70),
-        ),
-      ],
-    ),
+  Widget _intro() => const KartHeroCard(
+    eyebrow: 'Finance desk',
+    title: 'Pay-at-pickup reconciliation',
+    subtitle: 'Record settlement or refunds without collecting card details.',
+    icon: Icons.payments_outlined,
   );
   Widget _filters() => SingleChildScrollView(
     scrollDirection: Axis.horizontal,
@@ -221,40 +200,59 @@ class _AdminPaymentReconciliationScreenState
           .toList(),
     ),
   );
-  Widget _card(CampusReconciliationPayment record) => Card(
-    child: ListTile(
-      contentPadding: const EdgeInsets.all(16),
-      title: Text(
-        record.orderReference,
-        style: const TextStyle(fontWeight: FontWeight.w800),
-      ),
-      subtitle: Text(
-        '${record.formattedTotal} • ${record.reference?.isNotEmpty == true ? record.reference : 'No reference'}'
-        "${record.method == 'razorpay' && record.status == 'paid' && record.orderStatus == 'cancelled' ? '\nRefund review required' : ''}",
-      ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _chip(record.status),
-          const SizedBox(width: 4),
-          Icon(
-            record.method == 'razorpay'
-                ? Icons.verified_outlined
-                : Icons.edit_outlined,
-            size: 18,
+  Widget _card(CampusReconciliationPayment record) => KartCard(
+    margin: const EdgeInsets.only(bottom: 10),
+    padding: const EdgeInsets.all(14),
+    onTap: _editing ? null : () => _edit(record),
+    child: Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                record.orderReference,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 15,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                '${record.formattedTotal} • ${record.reference?.isNotEmpty == true ? record.reference : 'No reference'}'
+                "${record.method == 'razorpay' && record.status == 'paid' && record.orderStatus == 'cancelled' ? '\nRefund review required' : ''}",
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  color: KartColors.muted,
+                  height: 1.35,
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
-      onTap: _editing ? null : () => _edit(record),
+        ),
+        const SizedBox(width: 8),
+        _chip(record.status),
+        const SizedBox(width: 6),
+        Icon(
+          record.method == 'razorpay'
+              ? Icons.verified_outlined
+              : Icons.edit_outlined,
+          size: 18,
+          color: KartColors.muted,
+        ),
+      ],
     ),
   );
-  Widget _chip(String status) => Semantics(
-    label: 'Payment status: ${_label(status)}',
-    child: Chip(
-      label: Text(_label(status)),
-      backgroundColor: _color(status).withValues(alpha: .12),
-      labelStyle: TextStyle(color: _color(status), fontWeight: FontWeight.w700),
-    ),
+
+  Widget _chip(String status) => KartStatusBadge(
+    label: _label(status),
+    semanticLabel: 'Payment status: ${_label(status)}',
+    tone: switch (status) {
+      'paid' => KartTone.success,
+      'refunded' => KartTone.warning,
+      'failed' => KartTone.danger,
+      _ => KartTone.neutral,
+    },
   );
 
   Widget _errorState() {
@@ -311,12 +309,6 @@ class _AdminPaymentReconciliationScreenState
     );
   }
 
-  Color _color(String status) => switch (status) {
-    'paid' => const Color(0xFF17634A),
-    'refunded' => const Color(0xFF9A6500),
-    'failed' => KartColors.primary,
-    _ => KartColors.muted,
-  };
   String _label(String value) =>
       '${value[0].toUpperCase()}${value.substring(1)}';
 }

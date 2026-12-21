@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/auth/campus_api_client.dart';
 import '../../core/cart/campus_cart.dart';
 import '../../core/config/app_theme.dart';
+import '../../core/widgets/kart_ui.dart';
 import '../auth/sign_in_screen.dart';
 import 'data/staff_cart_repository.dart';
 import 'checkout_screen.dart';
@@ -103,17 +104,13 @@ class _ShoppingCartScreenState extends State<ShoppingCartScreen> {
     }
   }
 
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
-  }
+  void _showMessage(String message) => KartToast.error(context, message);
 
   @override
   Widget build(BuildContext context) {
     final cart = _cart;
     return Scaffold(
-      backgroundColor: KartColors.surface,
+      backgroundColor: KartColors.canvas,
       appBar: AppBar(
         title: const Text('Your basket'),
         actions: [
@@ -172,47 +169,36 @@ class _ShoppingCartScreenState extends State<ShoppingCartScreen> {
 
   Widget _buildCart(CampusCart cart) => ListView(
     physics: const AlwaysScrollableScrollPhysics(),
-    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+    padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
     children: [
-      Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: const Color(0xFFFFF4E5),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: const Row(
-          children: [
-            Icon(
-              Icons.info_outline_rounded,
-              color: Color(0xFFB37B00),
-              size: 18,
-            ),
-            SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'Prices and availability are checked against the live catalog when you update your basket.',
-                style: TextStyle(color: Color(0xFF8A5F00), fontSize: 12),
-              ),
-            ),
-          ],
-        ),
+      KartSectionHeader(
+        title:
+            '${cart.items.length} item${cart.items.length == 1 ? '' : 's'} in your basket',
       ),
-      const SizedBox(height: 16),
+      const SizedBox(height: 10),
+      const KartBanner(
+        tone: KartTone.warning,
+        message:
+            'Prices and availability are checked against the live catalog when you update your basket.',
+      ),
+      const SizedBox(height: 12),
       ...cart.items.map(_buildCartItem),
     ],
   );
 
-  Widget _buildCartItem(CampusCartItem item) => Padding(
-    padding: const EdgeInsets.only(bottom: 16),
+  Widget _buildCartItem(CampusCartItem item) => KartCard(
+    margin: const EdgeInsets.only(bottom: 10),
+    padding: const EdgeInsets.all(12),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
-          height: 64,
-          width: 64,
+          height: 68,
+          width: 68,
+          clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
-            color: KartColors.canvas,
-            borderRadius: BorderRadius.circular(12),
+            color: KartColors.subtle,
+            borderRadius: BorderRadius.circular(KartRadii.md),
           ),
           child: item.imageUrl == null
               ? const Icon(
@@ -238,17 +224,26 @@ class _ShoppingCartScreenState extends State<ShoppingCartScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
                     child: Text(
                       item.name,
-                      style: const TextStyle(fontWeight: FontWeight.w800),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 14.5,
+                      ),
                     ),
                   ),
                   IconButton(
                     tooltip: 'Remove item',
+                    visualDensity: VisualDensity.compact,
                     onPressed: _updating ? null : () => _removeItem(item),
-                    icon: const Icon(Icons.close_rounded, size: 18),
+                    icon: const Icon(
+                      Icons.delete_outline_rounded,
+                      size: 19,
+                      color: KartColors.muted,
+                    ),
                   ),
                 ],
               ),
@@ -256,15 +251,18 @@ class _ShoppingCartScreenState extends State<ShoppingCartScreen> {
                 item.categoryName,
                 style: const TextStyle(color: KartColors.muted, fontSize: 12),
               ),
-              const SizedBox(height: 7),
+              const SizedBox(height: 10),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
                     item.formattedLineTotal,
-                    style: const TextStyle(fontWeight: FontWeight.w800),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
+                    ),
                   ),
-                  _QuantityControl(
+                  KartQuantityStepper(
                     quantity: item.quantity,
                     canIncrease: item.quantity < item.stockQuantity,
                     enabled: !_updating,
@@ -277,7 +275,11 @@ class _ShoppingCartScreenState extends State<ShoppingCartScreen> {
                   padding: EdgeInsets.only(top: 6),
                   child: Text(
                     'Quantity exceeds current stock.',
-                    style: TextStyle(color: KartColors.primary, fontSize: 12),
+                    style: TextStyle(
+                      color: KartColors.danger,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
             ],
@@ -287,167 +289,70 @@ class _ShoppingCartScreenState extends State<ShoppingCartScreen> {
     ),
   );
 
-  Widget _buildCheckoutBar(CampusCart cart) => SafeArea(
-    child: Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'Subtotal',
-                style: TextStyle(fontWeight: FontWeight.w600),
-              ),
-              Text(
-                '₹${(cart.subtotalMinor / 100).toStringAsFixed(2)}',
-                style: const TextStyle(fontWeight: FontWeight.w800),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            height: 48,
-            child: FilledButton(
-              onPressed: cart.items.every((item) => item.available)
-                  ? () => Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const CheckoutScreen()),
-                    )
-                  : null,
-              child: const Text('Continue to checkout'),
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
-
-  Widget _buildEmpty() => Center(
+  Widget _buildCheckoutBar(CampusCart cart) => KartBottomDock(
     child: Column(
-      mainAxisAlignment: MainAxisAlignment.center,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        const Icon(
-          Icons.shopping_basket_outlined,
-          size: 80,
-          color: KartColors.muted,
-          semanticLabel: 'Empty basket',
+        const KartInfoRow(label: 'Campus pickup', value: 'Free'),
+        const SizedBox(height: 6),
+        KartInfoRow(
+          label: 'Subtotal',
+          value: '₹${(cart.subtotalMinor / 100).toStringAsFixed(2)}',
+          bold: true,
         ),
-        const SizedBox(height: 16),
-        const Text(
-          'Your basket is empty',
-          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
-        ),
-        const SizedBox(height: 8),
-        const Text(
-          'Find some campus essentials to get started.',
-          style: TextStyle(color: KartColors.muted),
-        ),
-        const SizedBox(height: 28),
-        FilledButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Start shopping'),
+        const SizedBox(height: 12),
+        SizedBox(
+          width: double.infinity,
+          height: 50,
+          child: FilledButton(
+            onPressed: cart.items.every((item) => item.available)
+                ? () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const CheckoutScreen()),
+                  )
+                : null,
+            child: const Text('Continue to checkout'),
+          ),
         ),
       ],
     ),
+  );
+
+  Widget _buildEmpty() => KartStateView(
+    icon: Icons.shopping_basket_outlined,
+    semanticLabel: 'Empty basket',
+    title: 'Your basket is empty',
+    message: 'Find some campus essentials to get started.',
+    actionLabel: 'Start shopping',
+    actionIcon: Icons.storefront_outlined,
+    onAction: () => Navigator.pop(context),
   );
 
   Widget _buildError() {
     final isExpired = _error!.contains('session has expired');
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              isExpired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
-              size: 42,
-              color: KartColors.muted,
-              semanticLabel: isExpired
-                  ? 'Session expired'
-                  : 'Basket unavailable',
-            ),
-            const SizedBox(height: 14),
-            Text(
-              _error!,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: KartColors.muted, height: 1.45),
-            ),
-            const SizedBox(height: 18),
-            FilledButton.tonalIcon(
-              onPressed: isExpired
-                  ? () async {
-                      await ClerkAuth.of(context, listen: false).signOut();
-                      if (!mounted) return;
-                      Navigator.of(context).pushAndRemoveUntil(
-                        MaterialPageRoute(builder: (_) => const SignInScreen()),
-                        (route) => false,
-                      );
-                    }
-                  : () {
-                      setState(() {
-                        _loading = true;
-                        _error = null;
-                      });
-                      _loadCart();
-                    },
-              icon: Icon(
-                isExpired ? Icons.login_rounded : Icons.refresh_rounded,
-              ),
-              label: Text(isExpired ? 'Sign in' : 'Retry'),
-            ),
-          ],
-        ),
-      ),
+    return KartStateView(
+      icon: isExpired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
+      tone: isExpired ? KartTone.warning : KartTone.neutral,
+      semanticLabel: isExpired ? 'Session expired' : 'Basket unavailable',
+      message: _error!,
+      actionLabel: isExpired ? 'Sign in' : 'Retry',
+      actionIcon: isExpired ? Icons.login_rounded : Icons.refresh_rounded,
+      onAction: isExpired
+          ? () async {
+              await ClerkAuth.of(context, listen: false).signOut();
+              if (!mounted) return;
+              Navigator.of(context).pushAndRemoveUntil(
+                MaterialPageRoute(builder: (_) => const SignInScreen()),
+                (route) => false,
+              );
+            }
+          : () {
+              setState(() {
+                _loading = true;
+                _error = null;
+              });
+              _loadCart();
+            },
     );
   }
-}
-
-class _QuantityControl extends StatelessWidget {
-  const _QuantityControl({
-    required this.quantity,
-    required this.canIncrease,
-    required this.enabled,
-    required this.onChanged,
-  });
-
-  final int quantity;
-  final bool canIncrease;
-  final bool enabled;
-  final ValueChanged<int> onChanged;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    height: 32,
-    decoration: BoxDecoration(
-      color: KartColors.canvas,
-      borderRadius: BorderRadius.circular(16),
-    ),
-    child: Row(
-      children: [
-        IconButton(
-          tooltip: 'Decrease quantity',
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 32),
-          onPressed: enabled && quantity > 1
-              ? () => onChanged(quantity - 1)
-              : null,
-          icon: const Icon(Icons.remove, size: 16),
-        ),
-        Text('$quantity', style: const TextStyle(fontWeight: FontWeight.w700)),
-        IconButton(
-          tooltip: 'Increase quantity',
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 32),
-          onPressed: enabled && canIncrease
-              ? () => onChanged(quantity + 1)
-              : null,
-          icon: const Icon(Icons.add, size: 16),
-        ),
-      ],
-    ),
-  );
 }

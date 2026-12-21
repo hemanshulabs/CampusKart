@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../core/admin/campus_managed_account.dart';
 import '../../core/auth/campus_api_client.dart';
 import '../../core/config/app_theme.dart';
+import '../../core/widgets/kart_ui.dart';
 import 'data/admin_account_repository.dart';
 import '../auth/sign_in_screen.dart';
 
@@ -394,10 +395,9 @@ class _AdminAccountManagementScreenState
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: KartColors.surface,
+    backgroundColor: KartColors.canvas,
     appBar: AppBar(
       title: const Text('Account access'),
-      backgroundColor: KartColors.surface,
       actions: [
         IconButton(
           tooltip: 'Refresh accounts',
@@ -481,30 +481,12 @@ class _AdminAccountManagementScreenState
     ),
   );
 
-  Widget _introCard() => Container(
-    padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(
-      color: KartColors.ink,
-      borderRadius: BorderRadius.circular(16),
-    ),
-    child: const Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Authorized access only',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 19,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        SizedBox(height: 6),
-        Text(
-          'Role and status changes are recorded on the server. You cannot change your own access.',
-          style: TextStyle(color: Colors.white70, height: 1.35),
-        ),
-      ],
-    ),
+  Widget _introCard() => const KartHeroCard(
+    eyebrow: 'Access control',
+    title: 'Authorized access only',
+    subtitle:
+        'Every role and status change is recorded in the audit log. You cannot edit your own access.',
+    icon: Icons.admin_panel_settings_outlined,
   );
 
   Widget _filters() => SingleChildScrollView(
@@ -544,63 +526,58 @@ class _AdminAccountManagementScreenState
     ),
   );
 
-  Widget _accountCard(CampusManagedAccount account) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
-    child: Material(
-      color: KartColors.canvas,
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: _editing ? null : () => _openEditor(account),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-            leading: CircleAvatar(
-              backgroundColor: KartColors.surface,
-              child: Icon(
-                _roleIcon(account.role),
-                color: KartColors.ink,
-                size: 20,
+  Widget _accountCard(CampusManagedAccount account) => KartCard(
+    margin: const EdgeInsets.only(bottom: 8),
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+    onTap: _editing ? null : () => _openEditor(account),
+    child: Row(
+      children: [
+        Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: KartColors.subtle,
+            borderRadius: BorderRadius.circular(KartRadii.sm),
+          ),
+          child: Icon(_roleIcon(account.role), color: KartColors.ink, size: 20),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                account.label,
+                style: const TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
-            ),
-            title: Text(
-              account.label,
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
-            ),
-            subtitle: Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
+              const SizedBox(height: 2),
+              Text(
                 '${_label(account.role)} • ${account.supplierId ?? account.clerkUserId}${account.contactEmail == null ? '' : '\n${account.contactEmail}'}',
-                style: const TextStyle(fontSize: 13),
+                style: const TextStyle(fontSize: 12.5, color: KartColors.muted),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
-            ),
-            trailing: _statusChip(account.status),
+            ],
           ),
         ),
-      ),
+        const SizedBox(width: 8),
+        _statusChip(account.status),
+      ],
     ),
   );
 
-  Widget _statusChip(String status) => Semantics(
-    label: 'Account status: ${_label(status)}',
-    child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: _statusColor(status).withValues(alpha: 0.13),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(
-        _label(status),
-        style: TextStyle(
-          color: _statusColor(status),
-          fontSize: 12,
-          fontWeight: FontWeight.w800,
-        ),
-      ),
-    ),
+  Widget _statusChip(String status) => KartStatusBadge(
+    label: _label(status),
+    semanticLabel: 'Account status: ${_label(status)}',
+    tone: switch (status) {
+      'active' => KartTone.success,
+      'pending' => KartTone.warning,
+      'suspended' || 'deactivated' => KartTone.danger,
+      _ => KartTone.neutral,
+    },
   );
 
   Widget _errorState() {
@@ -661,14 +638,6 @@ class _AdminAccountManagementScreenState
     'supplier' => Icons.storefront_rounded,
     'administrator' => Icons.admin_panel_settings_outlined,
     _ => Icons.person_outline_rounded,
-  };
-
-  Color _statusColor(String status) => switch (status) {
-    'active' => const Color(0xFF17634A),
-    'pending' => const Color(0xFF9A6500),
-    'suspended' => const Color(0xFF8D3C00),
-    'deactivated' => KartColors.primary,
-    _ => KartColors.muted,
   };
 
   String _label(String value) =>

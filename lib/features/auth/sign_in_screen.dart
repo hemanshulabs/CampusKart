@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/auth/campus_api_client.dart';
 import '../../core/config/app_theme.dart';
 import '../../core/config/runtime_config.dart';
+import '../../core/widgets/kart_ui.dart';
 import 'access_information_screen.dart';
 import 'authenticated_session_gate.dart';
 import 'data/demo_sign_in.dart';
@@ -44,7 +45,7 @@ class _SignInScreenState extends State<SignInScreen> {
 
     if (!RuntimeConfig.clerkConfigured) {
       _showMessage(
-        'Authentication is not configured for this build. Use a Clerk publishable key.',
+        'Sign-in is not configured for this build. Contact the app administrator.',
       );
       return;
     }
@@ -80,7 +81,7 @@ class _SignInScreenState extends State<SignInScreen> {
       final message = error.toString().toLowerCase();
       if (message.contains('breach')) {
         _showMessage(
-          'Clerk blocked this exposed password. Use a new password.',
+          'This password has appeared in a known breach. Please choose a new password.',
         );
       } else if (message.contains('code')) {
         _showMessage('Check the latest verification code and try again.');
@@ -110,7 +111,7 @@ class _SignInScreenState extends State<SignInScreen> {
         .toList();
     if (codeFactors.isEmpty) {
       throw StateError(
-        'Clerk requires a second factor that this screen cannot complete.',
+        'Additional verification is required. Contact the CampusKart administrator.',
       );
     }
 
@@ -129,55 +130,15 @@ class _SignInScreenState extends State<SignInScreen> {
   }
 
   Future<String?> _requestSecondFactorCode(clerk.Factor factor) {
-    final controller = TextEditingController();
-    final isBackupCode = factor.strategy.requiresTextualCode;
     return showDialog<String>(
       context: context,
       barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(_secondFactorTitle(factor.strategy)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text(_secondFactorInstructions(factor.strategy)),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: controller,
-              autofocus: true,
-              keyboardType: isBackupCode
-                  ? TextInputType.text
-                  : TextInputType.number,
-              textInputAction: TextInputAction.done,
-              maxLength: isBackupCode
-                  ? clerk.Strategy.textualCodeLength
-                  : clerk.Strategy.numericalCodeLength,
-              decoration: InputDecoration(
-                labelText: isBackupCode ? 'Backup code' : 'Verification code',
-                hintText: isBackupCode ? '8-character code' : '6-digit code',
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final code = controller.text.trim().toLowerCase();
-              if (factor.strategy.mightAccept(code)) {
-                Navigator.of(dialogContext).pop(code);
-              }
-            },
-            child: const Text('Verify'),
-          ),
-        ],
+      builder: (_) => _SecondFactorDialog(
+        title: _secondFactorTitle(factor.strategy),
+        instructions: _secondFactorInstructions(factor.strategy),
+        strategy: factor.strategy,
       ),
-    ).whenComplete(controller.dispose);
+    );
   }
 
   String _secondFactorTitle(clerk.Strategy strategy) {
@@ -215,8 +176,8 @@ class _SignInScreenState extends State<SignInScreen> {
         final status = signIn?.status;
         lastError = StateError(
           status == null
-              ? 'Clerk did not create an active session.'
-              : 'Clerk did not create an active session (status: $status).',
+              ? 'Unable to start your session. Please try again.'
+              : 'Unable to start your session. Please try again.',
         );
       } catch (error) {
         lastError = error;
@@ -228,7 +189,7 @@ class _SignInScreenState extends State<SignInScreen> {
     }
 
     throw StateError(
-      'Clerk sign-in completed without a usable session token: $lastError',
+      'Unable to complete sign-in. Please try again. ($lastError)',
     );
   }
 
@@ -241,19 +202,32 @@ class _SignInScreenState extends State<SignInScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final canPop = Navigator.of(context).canPop();
     return Scaffold(
       backgroundColor: KartColors.surface,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          padding: const EdgeInsets.fromLTRB(22, 16, 22, 28),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (canPop)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: IconButton(
+                    tooltip: 'Back',
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.arrow_back_rounded),
+                  ),
+                )
+              else
+                const SizedBox(height: 16),
+              const SizedBox(height: 12),
               Center(
                 child: Container(
                   width: 56,
                   height: 56,
-                  padding: const EdgeInsets.all(8),
+                  padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
                     color: KartColors.primary,
                     borderRadius: BorderRadius.circular(16),
@@ -265,67 +239,38 @@ class _SignInScreenState extends State<SignInScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 22),
               Text(
                 widget.workspaceLabel == null
                     ? 'CampusKart sign in'
                     : '${widget.workspaceLabel} sign in',
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 24,
+                style: const TextStyle(
+                  fontSize: 25,
                   fontWeight: FontWeight.w800,
-                  letterSpacing: -0.5,
+                  letterSpacing: -0.6,
                   color: KartColors.ink,
                 ),
               ),
               const SizedBox(height: 8),
               const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16),
+                padding: EdgeInsets.symmetric(horizontal: 12),
                 child: Text(
-                  'Use your approved K. K. Wagh College account. Your server-approved role opens the correct workspace.',
+                  'Use your approved K. K. Wagh College account to open your workspace.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 14,
-                    height: 1.4,
+                    height: 1.45,
                     color: KartColors.muted,
                   ),
                 ),
               ),
               if (_error == null)
-                const SizedBox(height: 32)
+                const SizedBox(height: 30)
               else
                 Padding(
-                  padding: const EdgeInsets.only(top: 24, bottom: 16),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: KartColors.primary.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.error_outline_rounded,
-                          color: KartColors.primary,
-                          size: 20,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            _error!,
-                            style: const TextStyle(
-                              color: KartColors.primary,
-                              fontWeight: FontWeight.w600,
-                            ),
-                            semanticsLabel: _error,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  padding: const EdgeInsets.only(top: 22, bottom: 16),
+                  child: KartBanner(message: _error!, tone: KartTone.danger),
                 ),
               TextField(
                 controller: _emailController,
@@ -337,7 +282,7 @@ class _SignInScreenState extends State<SignInScreen> {
                   prefixIcon: Icon(Icons.email_outlined),
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
               TextField(
                 controller: _passwordController,
                 obscureText: _obscurePassword,
@@ -362,57 +307,64 @@ class _SignInScreenState extends State<SignInScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 22),
               SizedBox(
-                height: 48,
+                height: 50,
                 child: FilledButton(
                   onPressed: _isLoading ? null : _handleSignIn,
+                  style: FilledButton.styleFrom(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
                   child: _isLoading
                       ? const SizedBox(
-                          width: 24,
-                          height: 24,
+                          width: 22,
+                          height: 22,
                           child: CircularProgressIndicator(
                             color: Colors.white,
                             strokeWidth: 2,
                             semanticsLabel: 'Authenticating your account',
                           ),
                         )
-                      : const Text('Sign In'),
+                      : const Text('Sign In', style: TextStyle(fontSize: 15)),
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
               const Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(
                     Icons.lock_outline_rounded,
-                    size: 16,
+                    size: 15,
                     color: KartColors.muted,
                   ),
-                  SizedBox(width: 8),
+                  SizedBox(width: 6),
                   Text(
                     'Private access for approved staff',
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: 12.5,
                       fontWeight: FontWeight.w500,
                       color: KartColors.muted,
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 32),
+              const SizedBox(height: 28),
               if (widget.workspaceLabel != 'Administrator')
-                TextButton(
-                  onPressed: _isLoading
-                      ? null
-                      : () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => RegistrationScreen(
-                              supplier: widget.workspaceLabel == 'Supplier',
+                Center(
+                  child: TextButton(
+                    onPressed: _isLoading
+                        ? null
+                        : () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => RegistrationScreen(
+                                supplier: widget.workspaceLabel == 'Supplier',
+                              ),
                             ),
                           ),
-                        ),
-                  child: const Text('New staff or supplier? Register'),
+                    child: const Text('New staff or supplier? Register'),
+                  ),
                 ),
               Center(
                 child: TextButton(
@@ -422,39 +374,92 @@ class _SignInScreenState extends State<SignInScreen> {
                   child: const Text('Need access or having trouble?'),
                 ),
               ),
-              const SizedBox(height: 24),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: KartColors.canvas,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Row(
-                  children: [
-                    Icon(
-                      Icons.info_outline_rounded,
-                      size: 20,
-                      color: KartColors.muted,
-                    ),
-                    SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'Sign-in is verified by Clerk, then access is checked by the CampusKart server.',
-                        style: TextStyle(
-                          fontSize: 12,
-                          height: 1.4,
-                          fontWeight: FontWeight.w500,
-                          color: KartColors.muted,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+              const SizedBox(height: 20),
+              const KartBanner(
+                tone: KartTone.neutral,
+                icon: Icons.verified_user_outlined,
+                message:
+                    'Protected sign-in for authorized K. K. Wagh College accounts.',
               ),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Owns the verification-code controller through the dialog's closing animation
+/// so the exiting TextField never rebuilds against a disposed controller.
+class _SecondFactorDialog extends StatefulWidget {
+  const _SecondFactorDialog({
+    required this.title,
+    required this.instructions,
+    required this.strategy,
+  });
+
+  final String title;
+  final String instructions;
+  final clerk.Strategy strategy;
+
+  @override
+  State<_SecondFactorDialog> createState() => _SecondFactorDialogState();
+}
+
+class _SecondFactorDialogState extends State<_SecondFactorDialog> {
+  final TextEditingController _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final code = _controller.text.trim().toLowerCase();
+    if (widget.strategy.mightAccept(code)) {
+      Navigator.of(context).pop(code);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isBackupCode = widget.strategy.requiresTextualCode;
+    return AlertDialog(
+      title: Text(widget.title),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text(widget.instructions),
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _controller,
+            autofocus: true,
+            keyboardType: isBackupCode
+                ? TextInputType.text
+                : TextInputType.number,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _submit(),
+            maxLength: isBackupCode
+                ? clerk.Strategy.textualCodeLength
+                : clerk.Strategy.numericalCodeLength,
+            decoration: InputDecoration(
+              labelText: isBackupCode ? 'Backup code' : 'Verification code',
+              hintText: isBackupCode ? '8-character code' : '6-digit code',
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('Verify')),
+      ],
     );
   }
 }

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../core/config/app_theme.dart';
 import '../../core/domain/campus_order_status_event.dart';
 import '../../core/orders/campus_order.dart';
+import '../../core/widgets/kart_ui.dart';
 import 'data/admin_order_repository.dart';
 import 'domain/admin_order_workflow.dart';
 import '../auth/sign_in_screen.dart';
@@ -287,10 +288,9 @@ class _AdminOrderManagementScreenState extends State<AdminOrderManagementScreen>
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: KartColors.surface,
+    backgroundColor: KartColors.canvas,
     appBar: AppBar(
       title: const Text('Order management'),
-      backgroundColor: KartColors.surface,
       actions: [
         IconButton(
           tooltip: 'Clear filters',
@@ -416,30 +416,12 @@ class _AdminOrderManagementScreenState extends State<AdminOrderManagementScreen>
     ),
   );
 
-  Widget _intro() => Container(
-    padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(
-      color: KartColors.ink,
-      borderRadius: BorderRadius.circular(16),
-    ),
-    child: const Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Order control desk',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 19,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        SizedBox(height: 6),
-        Text(
-          'Filter fulfillment work, inspect recorded transitions, and document every administrator override.',
-          style: TextStyle(color: Colors.white70, height: 1.35),
-        ),
-      ],
-    ),
+  Widget _intro() => const KartHeroCard(
+    eyebrow: 'Orders',
+    title: 'Order control desk',
+    subtitle:
+        'Filter fulfillment work, inspect recorded transitions, and document every administrator override.',
+    icon: Icons.receipt_long_outlined,
   );
 
   Widget _statusFilters() => SingleChildScrollView(
@@ -506,13 +488,9 @@ class _AdminOrderManagementScreenState extends State<AdminOrderManagementScreen>
           'preparing',
           'ready',
         ].contains(order.status);
-    return Container(
+    return KartCard(
       margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: KartColors.canvas,
-        borderRadius: BorderRadius.circular(16),
-      ),
+      padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -541,30 +519,32 @@ class _AdminOrderManagementScreenState extends State<AdminOrderManagementScreen>
             showActor: true,
             overrideAction: (part) => _overrideButton(order, part),
           ),
+          const SizedBox(height: 4),
           Text(
             order.formattedTotal,
-            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Row(
             children: [
               SizedBox(
-                height: 36,
+                height: 38,
                 child: OutlinedButton.icon(
                   onPressed: _working ? null : () => _history(order),
                   icon: const Icon(Icons.history_rounded, size: 16),
-                  label: const Text(
-                    'History',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                  ),
+                  label: const Text('History'),
                 ),
               ),
               const SizedBox(width: 8),
               if (canAdvance)
                 Expanded(
                   child: SizedBox(
-                    height: 36,
+                    height: 38,
                     child: FilledButton.tonal(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: KartColors.subtle,
+                        foregroundColor: KartColors.ink,
+                      ),
                       onPressed: _working ? null : () => _advance(order),
                       child: busy
                           ? const SizedBox(
@@ -575,13 +555,7 @@ class _AdminOrderManagementScreenState extends State<AdminOrderManagementScreen>
                                 semanticsLabel: 'Updating order status',
                               ),
                             )
-                          : Text(
-                              'Move to ${_nextLabel(order.status)}',
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
+                          : Text('Move to ${_nextLabel(order.status)}'),
                     ),
                   ),
                 ),
@@ -592,32 +566,16 @@ class _AdminOrderManagementScreenState extends State<AdminOrderManagementScreen>
     );
   }
 
-  Widget _statusChip(String status) => Semantics(
-    label: 'Order status: ${_label(status)}',
-    child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: _statusColor(status).withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(
-        _label(status),
-        style: TextStyle(
-          color: _statusColor(status),
-          fontWeight: FontWeight.w700,
-          fontSize: 12,
-        ),
-      ),
-    ),
+  Widget _statusChip(String status) => KartStatusBadge(
+    label: _label(status),
+    semanticLabel: 'Order status: ${_label(status)}',
+    tone: switch (status) {
+      'completed' || 'ready' => KartTone.success,
+      'cancelled' || 'rejected' => KartTone.danger,
+      'placed' => KartTone.warning,
+      _ => KartTone.info,
+    },
   );
-
-  Color _statusColor(String status) => switch (status) {
-    'completed' => const Color(0xFF17634A),
-    'cancelled' => KartColors.primary,
-    'ready' => const Color(0xFF17634A),
-    'placed' => const Color(0xFF9A6500),
-    _ => KartColors.muted,
-  };
 
   String _nextLabel(String status) => switch (status) {
     'placed' => 'Accepted',

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../core/auth/campus_api_client.dart';
 import '../../core/config/app_theme.dart';
 import '../../core/orders/campus_order.dart';
+import '../../core/widgets/kart_ui.dart';
 import '../auth/sign_in_screen.dart';
 import 'data/order_support_repository.dart';
 import 'domain/campus_support_request.dart';
@@ -169,9 +170,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
 
   void _showMessage(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    KartToast.info(context, message);
   }
 
   @override
@@ -183,12 +182,9 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
         ? widget.initialOrder
         : selectedOrder.first;
     return Scaffold(
-      backgroundColor: KartColors.surface,
+      backgroundColor: KartColors.canvas,
       appBar: AppBar(
-        title: const Text(
-          'Help & Support',
-          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 20),
-        ),
+        title: const Text('Help & Support'),
         actions: [
           IconButton(
             tooltip: 'Refresh support',
@@ -207,32 +203,13 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
               onRefresh: _load,
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(16),
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE8F3EF),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Row(
-                      children: [
-                        Icon(
-                          Icons.support_agent_rounded,
-                          color: Color(0xFF17634A),
-                        ),
-                        SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            'Requests are saved for college support review. Support hours and response times will be published after approval.',
-                            style: TextStyle(
-                              color: Color(0xFF17634A),
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                  const KartBanner(
+                    tone: KartTone.success,
+                    icon: Icons.support_agent_rounded,
+                    message:
+                        'Requests are saved for college support review. Support hours and response times will be published after approval.',
                   ),
                   if (_loading)
                     const LinearProgressIndicator(
@@ -301,145 +278,185 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                       ),
                     ),
                   ],
-                  const SizedBox(height: 24),
-                  const Text(
-                    'Selected Order',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    decoration: BoxDecoration(
-                      border: Border.all(color: KartColors.line),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
+                  const SizedBox(height: 16),
+                  KartCard(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Icon(
-                          Icons.receipt_long_rounded,
-                          color: KartColors.muted,
+                        const Text(
+                          'Report an order issue',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.25,
+                          ),
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _orders.isEmpty
-                              ? Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 16,
-                                  ),
-                                  child: Text(
-                                    order == null
-                                        ? 'No orders available for support'
-                                        : 'Order #${order.orderReference}',
-                                  ),
-                                )
-                              : DropdownButtonHideUnderline(
-                                  child: DropdownButton<String>(
-                                    value: _selectedOrderId,
-                                    isExpanded: true,
-                                    items: _orders
-                                        .map(
-                                          (item) => DropdownMenuItem(
-                                            value: item.id,
-                                            child: Text(
-                                              'Order #${item.orderReference}',
-                                            ),
+                        const SizedBox(height: 16),
+                        const Text(
+                          'Selected Order',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: KartColors.inkSoft,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          decoration: BoxDecoration(
+                            color: KartColors.canvas,
+                            border: Border.all(color: KartColors.line),
+                            borderRadius: BorderRadius.circular(KartRadii.md),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.receipt_long_rounded,
+                                color: KartColors.muted,
+                                size: 20,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: _orders.isEmpty
+                                    ? Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 14,
+                                        ),
+                                        child: Text(
+                                          order == null
+                                              ? 'No orders available for support'
+                                              : 'Order #${order.orderReference}',
+                                        ),
+                                      )
+                                    : DropdownButtonHideUnderline(
+                                        child: DropdownButton<String>(
+                                          value: _selectedOrderId,
+                                          isExpanded: true,
+                                          items: _orders
+                                              .map(
+                                                (item) => DropdownMenuItem(
+                                                  value: item.id,
+                                                  child: Text(
+                                                    'Order #${item.orderReference}',
+                                                  ),
+                                                ),
+                                              )
+                                              .toList(),
+                                          onChanged: (value) => setState(
+                                            () => _selectedOrderId = value,
                                           ),
-                                        )
-                                        .toList(),
-                                    onChanged: (value) => setState(
-                                      () => _selectedOrderId = value,
+                                        ),
+                                      ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (order != null) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            order.pickupLocation,
+                            style: const TextStyle(
+                              color: KartColors.muted,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 16),
+                        const Text(
+                          'Issue Type',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: KartColors.inkSoft,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          decoration: BoxDecoration(
+                            color: KartColors.canvas,
+                            border: Border.all(color: KartColors.line),
+                            borderRadius: BorderRadius.circular(KartRadii.md),
+                          ),
+                          child: DropdownButtonHideUnderline(
+                            child: DropdownButton<String>(
+                              value: _selectedIssue,
+                              isExpanded: true,
+                              items: _issueLabels.entries
+                                  .map(
+                                    (entry) => DropdownMenuItem(
+                                      value: entry.key,
+                                      child: Text(entry.value),
                                     ),
-                                  ),
-                                ),
+                                  )
+                                  .toList(),
+                              onChanged: (value) {
+                                if (value != null) {
+                                  setState(() => _selectedIssue = value);
+                                }
+                              },
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        const Text(
+                          'Message',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: KartColors.inkSoft,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        TextField(
+                          controller: _messageController,
+                          maxLines: 4,
+                          maxLength: 1000,
+                          decoration: InputDecoration(
+                            hintText: 'Please describe the issue...',
+                            filled: true,
+                            fillColor: KartColors.canvas,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(KartRadii.md),
+                              borderSide: const BorderSide(
+                                color: KartColors.line,
+                              ),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(KartRadii.md),
+                              borderSide: const BorderSide(
+                                color: KartColors.line,
+                              ),
+                            ),
+                            contentPadding: const EdgeInsets.all(14),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        SizedBox(
+                          height: 48,
+                          child: FilledButton(
+                            onPressed:
+                                _submitting ||
+                                    _loading ||
+                                    _selectedOrderId == null ||
+                                    _error != null
+                                ? null
+                                : _handleSubmit,
+                            child: _submitting
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      color: Colors.white,
+                                      strokeWidth: 2,
+                                      semanticsLabel: 'Submitting request',
+                                    ),
+                                  )
+                                : const Text('Submit Request'),
+                          ),
                         ),
                       ],
-                    ),
-                  ),
-                  if (order != null) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      order.pickupLocation,
-                      style: const TextStyle(
-                        color: KartColors.muted,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 24),
-                  const Text(
-                    'Issue Type',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    decoration: BoxDecoration(
-                      color: KartColors.canvas,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: DropdownButtonHideUnderline(
-                      child: DropdownButton<String>(
-                        value: _selectedIssue,
-                        isExpanded: true,
-                        items: _issueLabels.entries
-                            .map(
-                              (entry) => DropdownMenuItem(
-                                value: entry.key,
-                                child: Text(entry.value),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (value) {
-                          if (value != null) {
-                            setState(() => _selectedIssue = value);
-                          }
-                        },
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  const Text(
-                    'Message',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _messageController,
-                    maxLines: 4,
-                    maxLength: 1000,
-                    decoration: InputDecoration(
-                      hintText: 'Please describe the issue...',
-                      filled: true,
-                      fillColor: KartColors.canvas,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide.none,
-                      ),
-                      contentPadding: const EdgeInsets.all(16),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    height: 48,
-                    child: FilledButton(
-                      onPressed:
-                          _submitting ||
-                              _loading ||
-                              _selectedOrderId == null ||
-                              _error != null
-                          ? null
-                          : _handleSubmit,
-                      child: _submitting
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                color: Colors.white,
-                                strokeWidth: 2,
-                                semanticsLabel: 'Submitting request',
-                              ),
-                            )
-                          : const Text('Submit Request'),
                     ),
                   ),
                   if (_requests.isEmpty && _error == null && !_loading)
@@ -448,35 +465,59 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                       child: Text('No support requests yet.'),
                     ),
                   if (_requests.isNotEmpty) ...[
-                    const SizedBox(height: 28),
-                    const Text(
-                      'Your requests',
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
+                    const SizedBox(height: 24),
+                    const KartSectionHeader(title: 'Your requests'),
+                    const SizedBox(height: 10),
                     for (final request in _requests)
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(request.reference),
-                        subtitle: Column(
+                      KartCard(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    request.reference,
+                                    style: const TextStyle(
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                                KartStatusBadge(
+                                  label: request.status,
+                                  tone: request.status == 'resolved'
+                                      ? KartTone.success
+                                      : KartTone.warning,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
                             Text(
                               'Order #${request.orderReference} • ${_issueLabels[request.issueType] ?? request.issueType}',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: KartColors.muted,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
-                            Text(request.message),
+                            const SizedBox(height: 6),
+                            Text(
+                              request.message,
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                height: 1.4,
+                              ),
+                            ),
                             if (request.resolution case final response?) ...[
-                              const SizedBox(height: 6),
-                              Text(
-                                'Resolution: $response',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                ),
+                              const SizedBox(height: 10),
+                              KartBanner(
+                                tone: KartTone.success,
+                                message: 'Resolution: $response',
                               ),
                             ],
-                            Text(request.status),
                           ],
                         ),
                       ),

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../core/auth/campus_account.dart';
 import '../../core/auth/campus_api_client.dart';
 import '../../core/config/app_theme.dart';
+import '../../core/widgets/kart_ui.dart';
 import 'data/supplier_workspace_repository.dart';
 import '../auth/get_started_screen.dart';
 import '../auth/sign_in_screen.dart';
@@ -120,10 +121,9 @@ class _SupplierProfileScreenState extends State<SupplierProfileScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: KartColors.surface,
+    backgroundColor: KartColors.canvas,
     appBar: AppBar(
       title: const Text('Supplier profile'),
-      backgroundColor: KartColors.surface,
       actions: [
         IconButton(
           tooltip: 'Refresh profile',
@@ -157,7 +157,7 @@ class _SupplierProfileScreenState extends State<SupplierProfileScreen> {
                 const SizedBox(height: 8),
                 _infoCard(
                   Icons.verified_user_outlined,
-                  'Server-approved access',
+                  'Approved supplier access',
                   'Your supplier role and account status are managed by CampusKart administrators.',
                 ),
                 const SizedBox(height: 8),
@@ -248,81 +248,101 @@ class _SupplierProfileScreenState extends State<SupplierProfileScreen> {
     );
   }
 
-  Widget _identityCard(CampusAccount account) => Container(
-    padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(
-      color: KartColors.ink,
-      borderRadius: BorderRadius.circular(16),
-    ),
+  Widget _identityCard(CampusAccount account) => KartCard(
+    padding: const EdgeInsets.all(20),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const CircleAvatar(
-          radius: 24,
-          backgroundColor: Colors.white,
-          child: Icon(
-            Icons.storefront_rounded,
-            color: KartColors.ink,
-            size: 26,
-            semanticLabel: 'Supplier profile icon',
-          ),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          account.displayName?.trim().isNotEmpty == true
-              ? account.displayName!
-              : 'Approved supplier',
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 22,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        const SizedBox(height: 8),
-        _detailLine('Supplier ID', account.supplierId ?? 'Not assigned'),
-        _detailLine('Account status', _label(account.status)),
-      ],
-    ),
-  );
-
-  Widget _detailLine(String label, String value) => Padding(
-    padding: const EdgeInsets.only(top: 5),
-    child: Row(
-      children: [
-        Text('$label: ', style: const TextStyle(color: Colors.white70)),
-        Expanded(
-          child: Text(
-            value,
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w700,
+        Row(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: KartColors.subtle,
+                borderRadius: BorderRadius.circular(KartRadii.md),
+              ),
+              child: const Icon(
+                Icons.storefront_rounded,
+                color: KartColors.ink,
+                size: 24,
+                semanticLabel: 'Supplier profile icon',
+              ),
             ),
-          ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    account.displayName?.trim().isNotEmpty == true
+                        ? account.displayName!
+                        : 'Approved supplier',
+                    style: const TextStyle(
+                      color: KartColors.ink,
+                      fontSize: 19,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.3,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  KartStatusBadge(
+                    label: _label(account.status),
+                    tone: account.status == 'active'
+                        ? KartTone.success
+                        : KartTone.warning,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 14),
+          child: Divider(),
+        ),
+        KartInfoRow(
+          label: 'Supplier ID',
+          value: account.supplierId ?? 'Not assigned',
         ),
       ],
     ),
   );
 
-  Widget _infoCard(IconData icon, String title, String body) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-    decoration: BoxDecoration(
-      color: KartColors.canvas,
-      borderRadius: BorderRadius.circular(12),
-    ),
+  Widget _infoCard(IconData icon, String title, String body) => KartCard(
+    padding: const EdgeInsets.all(14),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, color: KartColors.primary),
+        Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(
+            color: KartColors.primarySoft,
+            borderRadius: BorderRadius.circular(KartRadii.sm),
+          ),
+          child: Icon(icon, color: KartColors.primary, size: 19),
+        ),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
-              const SizedBox(height: 4),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 14.5,
+                ),
+              ),
+              const SizedBox(height: 3),
               Text(
                 body,
-                style: const TextStyle(color: KartColors.muted, height: 1.35),
+                style: const TextStyle(
+                  color: KartColors.muted,
+                  fontSize: 13,
+                  height: 1.4,
+                ),
               ),
             ],
           ),

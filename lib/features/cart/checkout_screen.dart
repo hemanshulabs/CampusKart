@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../core/auth/campus_api_client.dart';
 import '../../core/cart/campus_cart.dart';
 import '../../core/config/app_theme.dart';
+import '../../core/widgets/kart_ui.dart';
 import '../auth/sign_in_screen.dart';
 import '../orders/data/staff_order_repository.dart';
 import '../orders/order_confirmation_screen.dart';
@@ -85,21 +86,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     } on CampusApiException catch (error) {
       if (!mounted) return;
       setState(() => _placing = false);
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(error.message)));
+      KartToast.error(context, error.message);
       await _loadCart();
     } catch (error) {
       debugPrint('CampusKart checkout submission failed: $error');
       if (!mounted) return;
       setState(() => _placing = false);
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(
-            content: Text('Unable to confirm your order. Please retry.'),
-          ),
-        );
+      KartToast.error(context, 'Unable to confirm your order. Please retry.');
     }
   }
 
@@ -107,7 +100,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Widget build(BuildContext context) {
     final cart = _cart;
     return Scaffold(
-      backgroundColor: KartColors.surface,
+      backgroundColor: KartColors.canvas,
       appBar: AppBar(title: const Text('Checkout')),
       body: RefreshIndicator(
         onRefresh: _loadCart,
@@ -147,183 +140,155 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   Widget _buildContent(CampusCart cart) => ListView(
     physics: const AlwaysScrollableScrollPhysics(),
-    padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
     children: [
-      const Text(
-        'Pickup Details',
-        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-      ),
-      const SizedBox(height: 16),
-      _infoCard(
-        Icons.storefront_rounded,
-        'Campus pickup',
-        'Your confirmed collection point and pickup window appear after placing the order.',
-      ),
-      const SizedBox(height: 24),
-      const Text(
-        'Order Summary',
-        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-      ),
-      const SizedBox(height: 16),
-      Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          border: Border.all(color: KartColors.line),
-          borderRadius: BorderRadius.circular(12),
+      const KartSectionHeader(title: 'Pickup Details'),
+      const SizedBox(height: 10),
+      const KartCard(
+        child: _CheckoutInfoRow(
+          icon: Icons.storefront_outlined,
+          title: 'Campus pickup',
+          detail:
+              'Your confirmed collection point and pickup window appear after placing the order.',
         ),
+      ),
+      const SizedBox(height: 20),
+      const KartSectionHeader(title: 'Order Summary'),
+      const SizedBox(height: 10),
+      KartCard(
         child: Column(
           children: [
-            ...cart.items.map(
-              (item) => Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: _summaryRow(
-                  '${item.quantity}x ${item.name}',
-                  item.formattedLineTotal,
-                ),
+            for (var i = 0; i < cart.items.length; i++) ...[
+              if (i > 0) const SizedBox(height: 10),
+              KartInfoRow(
+                label: '${cart.items[i].quantity}× ${cart.items[i].name}',
+                value: cart.items[i].formattedLineTotal,
               ),
+            ],
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Divider(),
             ),
-            const Divider(color: KartColors.line),
-            _summaryRow(
-              'Total',
-              '₹${(cart.subtotalMinor / 100).toStringAsFixed(2)}',
+            KartInfoRow(
+              label: 'Total',
+              value: '₹${(cart.subtotalMinor / 100).toStringAsFixed(2)}',
               bold: true,
             ),
           ],
         ),
       ),
-      const SizedBox(height: 24),
-      _infoCard(
-        Icons.payments_rounded,
-        'Pay at pickup',
-        'Use the approved method at collection, or open Payment options after placing your order for a Razorpay test payment.',
+      const SizedBox(height: 16),
+      const KartCard(
+        child: _CheckoutInfoRow(
+          icon: Icons.payments_outlined,
+          title: 'Pay at pickup',
+          detail:
+              'Pay at collection using the approved method, or choose online test payment after placing your order.',
+        ),
       ),
     ],
   );
 
-  Widget _infoCard(IconData icon, String title, String detail) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-    decoration: BoxDecoration(
-      color: KartColors.canvas,
-      borderRadius: BorderRadius.circular(12),
-    ),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, color: KartColors.primary, size: 20),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
-              const SizedBox(height: 3),
-              Text(
-                detail,
-                style: const TextStyle(
-                  color: KartColors.muted,
-                  fontSize: 13,
-                  height: 1.35,
+  Widget _buildSubmitBar(CampusCart cart) => KartBottomDock(
+    child: SizedBox(
+      width: double.infinity,
+      height: 50,
+      child: FilledButton(
+        onPressed: _placing ? null : _placeOrder,
+        child: _placing
+            ? const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white,
+                  semanticsLabel: 'Placing order',
                 ),
+              )
+            : Text(
+                'Place order • ₹${(cart.subtotalMinor / 100).toStringAsFixed(2)}',
               ),
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
-
-  Widget _summaryRow(String label, String amount, {bool bold = false}) => Row(
-    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-    children: [
-      Expanded(
-        child: Text(
-          label,
-          style: TextStyle(
-            fontWeight: bold ? FontWeight.w800 : FontWeight.w500,
-          ),
-        ),
-      ),
-      Text(
-        amount,
-        style: TextStyle(fontWeight: bold ? FontWeight.w800 : FontWeight.w600),
-      ),
-    ],
-  );
-
-  Widget _buildSubmitBar(CampusCart cart) => SafeArea(
-    child: Padding(
-      padding: const EdgeInsets.all(16),
-      child: SizedBox(
-        width: double.infinity,
-        height: 48,
-        child: FilledButton(
-          onPressed: _placing ? null : _placeOrder,
-          child: _placing
-              ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
-                    semanticsLabel: 'Placing order',
-                  ),
-                )
-              : Text(
-                  'Place order • ₹${(cart.subtotalMinor / 100).toStringAsFixed(2)}',
-                ),
-        ),
       ),
     ),
   );
 
   Widget _buildError() {
     final isExpired = _error!.contains('session has expired');
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
+    return KartStateView(
+      icon: isExpired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
+      tone: isExpired ? KartTone.warning : KartTone.neutral,
+      semanticLabel: isExpired ? 'Session expired' : 'Checkout unavailable',
+      message: _error!,
+      actionLabel: isExpired ? 'Sign in' : 'Retry',
+      actionIcon: isExpired ? Icons.login_rounded : Icons.refresh_rounded,
+      onAction: isExpired
+          ? () async {
+              await ClerkAuth.of(context, listen: false).signOut();
+              if (!mounted) return;
+              Navigator.of(context).pushAndRemoveUntil(
+                MaterialPageRoute(builder: (_) => const SignInScreen()),
+                (route) => false,
+              );
+            }
+          : () {
+              setState(() {
+                _loading = true;
+                _error = null;
+              });
+              _loadCart();
+            },
+    );
+  }
+}
+
+class _CheckoutInfoRow extends StatelessWidget {
+  const _CheckoutInfoRow({
+    required this.icon,
+    required this.title,
+    required this.detail,
+  });
+
+  final IconData icon;
+  final String title;
+  final String detail;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Container(
+        width: 38,
+        height: 38,
+        decoration: BoxDecoration(
+          color: KartColors.primarySoft,
+          borderRadius: BorderRadius.circular(KartRadii.sm),
+        ),
+        child: Icon(icon, color: KartColors.primary, size: 19),
+      ),
+      const SizedBox(width: 12),
+      Expanded(
         child: Column(
-          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(
-              isExpired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
-              size: 42,
-              color: KartColors.muted,
-              semanticLabel: isExpired
-                  ? 'Session expired'
-                  : 'Checkout unavailable',
-            ),
-            const SizedBox(height: 14),
             Text(
-              _error!,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: KartColors.muted, height: 1.45),
-            ),
-            const SizedBox(height: 18),
-            FilledButton.tonalIcon(
-              onPressed: isExpired
-                  ? () async {
-                      await ClerkAuth.of(context, listen: false).signOut();
-                      if (!mounted) return;
-                      Navigator.of(context).pushAndRemoveUntil(
-                        MaterialPageRoute(builder: (_) => const SignInScreen()),
-                        (route) => false,
-                      );
-                    }
-                  : () {
-                      setState(() {
-                        _loading = true;
-                        _error = null;
-                      });
-                      _loadCart();
-                    },
-              icon: Icon(
-                isExpired ? Icons.login_rounded : Icons.refresh_rounded,
+              title,
+              style: const TextStyle(
+                fontWeight: FontWeight.w800,
+                fontSize: 14.5,
               ),
-              label: Text(isExpired ? 'Sign in' : 'Retry'),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              detail,
+              style: const TextStyle(
+                color: KartColors.muted,
+                fontSize: 13,
+                height: 1.4,
+              ),
             ),
           ],
         ),
       ),
-    );
-  }
+    ],
+  );
 }

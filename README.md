@@ -11,21 +11,34 @@ Required: Flutter stable with Dart 3.11 or later, Android Studio/Android SDK, an
 ```powershell
 flutter doctor
 flutter pub get
-flutter run -d <android-device-id>
-flutter run --dart-define=CLERK_PUBLISHABLE_KEY=pk_test_aW52aXRpbmctY29sdC03OTkwLmNsZXJrLmFjY291bnRzLmRldiQ --dart-define=API_BASE_URL=https://campuskart-api-staging.campuskart7.workers.dev/api/v1
+flutter devices
 ```
 
-Build a debug APK with `flutter build apk --debug`. Use `flutter devices` to see connected Android devices and emulators. Release builds require a project-owned signing configuration; see [`docs/ANDROID_RELEASE.md`](docs/ANDROID_RELEASE.md).
+### Run Android against staging
+
+The college demo uses the deployed Cloudflare Worker. No local API server is needed. Run the following in PowerShell from the repository root with Node.js 20+, the server dependencies installed (`npm ci --prefix server`), and the matching Clerk publishable key in the ignored `server/.env` file.
+
+```powershell
+$pk = node -e "console.log(require('./server/node_modules/dotenv').parse(require('fs').readFileSync('server/.env')).CLERK_PUBLISHABLE_KEY)"
+if ($pk -notlike 'pk_test_*') { throw 'Set CLERK_PUBLISHABLE_KEY in server/.env for staging.' }
+$api = 'https://campuskart-api-staging.campuskart-api.workers.dev/api/v1'
+$demo = Join-Path $env:LOCALAPPDATA 'CampusKart\Demo-20261221\demo-emails.json'
+$defines = @("--dart-define=CLERK_PUBLISHABLE_KEY=$pk", "--dart-define=API_BASE_URL=$api")
+if (Test-Path -LiteralPath $demo) { $defines += "--dart-define-from-file=$demo" }
+flutter run @defines
+```
+
+The optional [demo email file](docs/AUTH_SETUP.md) enables the four login shortcuts. Without it, use full email addresses. Build a staging debug APK in the same shell with `flutter build apk --debug @defines`. Use `flutter devices` to see connected Android devices and emulators. Release builds require a project-owned signing configuration; see [`docs/ANDROID_RELEASE.md`](docs/ANDROID_RELEASE.md).
 
 Build the release APK with the ignored server environment's Clerk publishable key and the selected API server:
 
 ```powershell
-.\tool\build_release.ps1 -ApiBaseUrl https://campuskart-api-staging.campuskart7.workers.dev/api/v1 -BuildNumber 2
+.\tool\build_release.ps1 -ApiBaseUrl https://campuskart-api-staging.campuskart-api.workers.dev/api/v1 -BuildNumber 2
 ```
 
 The output is `build/app/outputs/flutter-apk/app-release.apk`. Only the Clerk publishable key and API URL are passed to Flutter; Clerk secret keys and the Neon connection string remain server-only.
 
-## API setup
+## Local API setup
 
 Required: Node.js 20 or later and npm. Clerk application keys and a Neon Postgres connection string are required to enable protected identity and database readiness routes.
 
@@ -35,7 +48,7 @@ npm ci
 npm run dev
 ```
 
-The API listens on `127.0.0.1:3000` by default. Copy `.env.example` to `.env` and fill in the Clerk and Neon values. `GET /api/v1/health` checks liveness; `GET /api/v1/health/ready` checks Neon connectivity; `GET /api/v1/me` requires a verified Clerk session. Configure `CLERK_AUTHORIZED_PARTIES` for the native application according to the Clerk instance setup. All Clerk and Neon packages and secret credentials are kept in the server project; never place them in Flutter. Server-owned role authorization is implemented, but college gateway/network enforcement and live deployment verification remain required.
+The API listens on `127.0.0.1:3000` by default. Copy `.env.example` to `.env` and fill in the Clerk and Neon values. `GET /api/v1/health` checks liveness; `GET /api/v1/health/ready` checks Neon connectivity; `GET /api/v1/me` requires a verified Clerk session. Configure `CLERK_AUTHORIZED_PARTIES` for the native application according to the Clerk instance setup. All Clerk and Neon packages and secret credentials are kept in the server project; never place them in Flutter. Server-owned role authorization is implemented, but the staging demo does not enforce the campus network restriction.
 
 ## Continuous integration
 

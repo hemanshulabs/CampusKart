@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../core/admin/campus_supplier_organization.dart';
 import '../../core/auth/campus_api_client.dart';
 import '../../core/config/app_theme.dart';
+import '../../core/widgets/kart_ui.dart';
 import 'data/admin_supplier_repository.dart';
 import '../auth/sign_in_screen.dart';
 
@@ -454,10 +455,9 @@ class _AdminSupplierManagementScreenState
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: KartColors.surface,
+    backgroundColor: KartColors.canvas,
     appBar: AppBar(
       title: const Text('Supplier approvals'),
-      backgroundColor: KartColors.surface,
       actions: [
         IconButton(
           tooltip: 'Refresh suppliers',
@@ -508,30 +508,12 @@ class _AdminSupplierManagementScreenState
     ),
   );
 
-  Widget _intro() => Container(
-    padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(
-      color: KartColors.ink,
-      borderRadius: BorderRadius.circular(16),
-    ),
-    child: const Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Supplier control desk',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 19,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        SizedBox(height: 6),
-        Text(
-          'Verify organizations before approval. Suspending an organization suspends linked supplier accounts.',
-          style: TextStyle(color: Colors.white70, height: 1.35),
-        ),
-      ],
-    ),
+  Widget _intro() => const KartHeroCard(
+    eyebrow: 'Suppliers',
+    title: 'Supplier control desk',
+    subtitle:
+        'Verify organizations before approval. Suspending an organization suspends linked supplier accounts.',
+    icon: Icons.storefront_outlined,
   );
 
   Widget _filters() => SingleChildScrollView(
@@ -577,13 +559,9 @@ class _AdminSupplierManagementScreenState
       'suspended' => 'active',
       _ => null,
     };
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: KartColors.canvas,
-        borderRadius: BorderRadius.circular(12),
-      ),
+    return KartCard(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -622,14 +600,11 @@ class _AdminSupplierManagementScreenState
             const SizedBox(height: 12),
             SizedBox(
               width: double.infinity,
-              height: 36,
+              height: 40,
               child: FilledButton.tonal(
                 style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  textStyle: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  backgroundColor: KartColors.subtle,
+                  foregroundColor: KartColors.ink,
                 ),
                 onPressed: _working
                     ? null
@@ -652,23 +627,15 @@ class _AdminSupplierManagementScreenState
     );
   }
 
-  Widget _statusChip(String status) => Semantics(
-    label: 'Supplier status: ${_label(status)}',
-    child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: _statusColor(status).withValues(alpha: 0.13),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(
-        _label(status),
-        style: TextStyle(
-          color: _statusColor(status),
-          fontSize: 12,
-          fontWeight: FontWeight.w800,
-        ),
-      ),
-    ),
+  Widget _statusChip(String status) => KartStatusBadge(
+    label: _label(status),
+    semanticLabel: 'Supplier status: ${_label(status)}',
+    tone: switch (status) {
+      'active' => KartTone.success,
+      'pending' => KartTone.warning,
+      'suspended' => KartTone.danger,
+      _ => KartTone.neutral,
+    },
   );
 
   Widget _errorState() {
@@ -724,13 +691,6 @@ class _AdminSupplierManagementScreenState
       ),
     );
   }
-
-  Color _statusColor(String status) => switch (status) {
-    'active' => const Color(0xFF17634A),
-    'pending' => const Color(0xFF9A6500),
-    'suspended' => KartColors.primary,
-    _ => KartColors.muted,
-  };
 
   String _actionLabel(String status) => switch (status) {
     'pending' => 'Approve organization',

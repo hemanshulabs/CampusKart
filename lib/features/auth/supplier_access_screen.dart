@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/config/app_theme.dart';
+import '../../core/widgets/kart_ui.dart';
 import '../supplier/supplier_sign_in_screen.dart';
 import 'registration_screen.dart';
 
@@ -55,7 +56,33 @@ class SupplierAccessScreen extends StatelessWidget {
                       style: TextStyle(
                         color: KartColors.muted,
                         height: 1.5,
-                        fontSize: 14,
+                        fontSize: 14.5,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    const KartCard(
+                      color: KartColors.canvas,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'What suppliers can do',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                              color: KartColors.ink,
+                            ),
+                          ),
+                          SizedBox(height: 8),
+                          Text(
+                            '• Submit products and prices for review\n• Keep stock quantities up to date\n• Prepare and mark assigned pickup orders',
+                            style: TextStyle(
+                              fontSize: 13,
+                              height: 1.55,
+                              color: KartColors.muted,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     const Spacer(),

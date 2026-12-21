@@ -37,7 +37,7 @@ The app signs in with Clerk, obtains a refreshed session token, calls `/api/v1/m
 
 ## Verification boundary
 
-For a debug build with a Clerk test key, optionally supply `DEMO_STAFF_EMAIL`, `DEMO_SUPPLIER_EMAIL` and `DEMO_ADMIN_EMAIL` using a local `--dart-define-from-file` JSON file. These addresses are visible in the APK. Only use demo addresses. Never include passwords, service keys or tokens. The email field accepts `staff`, `supplier`, `admin` or those names followed by `@demo.test` when configured. Full Clerk addresses still work. Clerk verifies the password and any required email code. The server determines access and roles.
+For a debug build with a Clerk test key, optionally supply `DEMO_STAFF_EMAIL`, `DEMO_SUPPLIER_EMAIL`, `DEMO_SUPPLIER2_EMAIL` and `DEMO_ADMIN_EMAIL` using a local `--dart-define-from-file` JSON file. These addresses are visible in the APK. Only use demo addresses. Never include passwords, service keys or tokens. The email field accepts `staff`, `supplier`, `supplier2`, `admin` or those names followed by `@demo.test` when configured. Full Clerk addresses still work. Clerk verifies the password and any required email code. The server determines access and roles.
 
 Without real Clerk instance configuration, authorized-party configuration, Neon credentials, and an approved account row, local builds can verify code paths only. They cannot prove a real authenticated sign-in or production authorization decision.
 

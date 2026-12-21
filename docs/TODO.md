@@ -20,6 +20,9 @@ Finish a working Android demo with configured test Clerk/Neon accounts, server-c
 
 ## Supplier-led fulfillment (2026-12-21)
 
+- [x] Provisioned a second Clerk demo supplier with a separate active organization in Neon. Verified staging denied pending access, then returned separate inventory and order lists after approval. Supplier 2 could not read Supplier 1's order or history or access admin accounts.
+- [ ] Populate both suppliers' catalogs and verify mixed checkout on Android. The new supplier starts with no products.
+
 - [x] Migrated three prior demo orders and deployed staging Worker e78a0050-33f0-47fc-8231-20c042e7ab23. Verified supplier acceptance, preparation and readiness, staff/admin progress, blocked out-of-scope changes, required collection confirmation, audited admin cancellation and restocking through live API calls. One cancelled test order remains.
 - [x] Tested mixed supplier decisions, rejection reasons, subtotals, partial collection, duplicate rejection, invalid transitions and payment completion with isolated PostgreSQL fixtures in `server/test/fulfillment.sql`. Run only on a migrated disposable database. The fixture transaction rolls back.
 - [x] Added visible-screen refresh every 15 seconds, supplier actions, staff tracking, dashboard alerts and per-supplier admin overrides. Flutter passed 241 tests. Server passed 53 with two integration tests skipped. The debug APK was installed and launched.

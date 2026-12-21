@@ -5,6 +5,7 @@ import '../../core/admin/campus_admin_catalog.dart';
 import '../../core/auth/campus_api_client.dart';
 import '../../core/config/app_theme.dart';
 import '../../core/catalog/catalog_category_icon.dart';
+import '../../core/widgets/kart_ui.dart';
 import 'data/admin_catalog_repository.dart';
 import '../auth/sign_in_screen.dart';
 import 'widgets/admin_audited_action_dialog.dart';
@@ -244,10 +245,9 @@ class _AdminProductManagementScreenState
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: KartColors.surface,
+    backgroundColor: KartColors.canvas,
     appBar: AppBar(
       title: const Text('Product management'),
-      backgroundColor: KartColors.surface,
       actions: [
         IconButton(
           tooltip: 'Categories',
@@ -336,30 +336,12 @@ class _AdminProductManagementScreenState
     ),
   );
 
-  Widget _intro() => Container(
-    padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(
-      color: KartColors.ink,
-      borderRadius: BorderRadius.circular(16),
-    ),
-    child: const Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Catalog control desk',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 19,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        SizedBox(height: 6),
-        Text(
-          'Inspect every listing, pause unsafe products, and manage staff-visible categories.',
-          style: TextStyle(color: Colors.white70, height: 1.35),
-        ),
-      ],
-    ),
+  Widget _intro() => const KartHeroCard(
+    eyebrow: 'Catalog desk',
+    title: 'Catalog control desk',
+    subtitle:
+        'Inspect every listing, pause unsafe products, and manage staff-visible categories.',
+    icon: Icons.inventory_2_outlined,
   );
 
   Widget _filters() => SingleChildScrollView(
@@ -404,13 +386,9 @@ class _AdminProductManagementScreenState
         : product.status == 'paused'
         ? 'resume'
         : null;
-    return Container(
+    return KartCard(
       margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: KartColors.canvas,
-        borderRadius: BorderRadius.circular(16),
-      ),
+      padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -433,31 +411,32 @@ class _AdminProductManagementScreenState
             '${product.formattedPrice} / ${product.unit} • ${product.stockQuantity} in stock',
             style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 3),
           Text(
             '${product.categoryName} • Supplier: ${product.supplierId}',
-            style: const TextStyle(color: KartColors.muted, fontSize: 13),
+            style: const TextStyle(color: KartColors.muted, fontSize: 12.5),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Row(
             children: [
               SizedBox(
-                height: 36,
+                height: 38,
                 child: OutlinedButton.icon(
                   onPressed: _working ? null : () => _showHistory(product),
                   icon: const Icon(Icons.history_rounded, size: 16),
-                  label: const Text(
-                    'History',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                  ),
+                  label: const Text('History'),
                 ),
               ),
               const SizedBox(width: 8),
               if (action != null)
                 Expanded(
                   child: SizedBox(
-                    height: 36,
+                    height: 38,
                     child: FilledButton.tonal(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: KartColors.subtle,
+                        foregroundColor: KartColors.ink,
+                      ),
                       onPressed: _working
                           ? null
                           : () => _reviewAction(product, action),
@@ -471,13 +450,7 @@ class _AdminProductManagementScreenState
                                     'Submitting product status change',
                               ),
                             )
-                          : Text(
-                              _label(action),
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
+                          : Text(_label(action)),
                     ),
                   ),
                 ),
@@ -488,31 +461,16 @@ class _AdminProductManagementScreenState
     );
   }
 
-  Widget _statusChip(String status) => Semantics(
-    label: 'Product status: ${_label(status)}',
-    child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: _statusColor(status).withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(
-        _label(status),
-        style: TextStyle(
-          color: _statusColor(status),
-          fontWeight: FontWeight.w700,
-          fontSize: 12,
-        ),
-      ),
-    ),
+  Widget _statusChip(String status) => KartStatusBadge(
+    label: _label(status),
+    semanticLabel: 'Product status: ${_label(status)}',
+    tone: switch (status) {
+      'published' => KartTone.success,
+      'pending_review' => KartTone.warning,
+      'paused' => KartTone.danger,
+      _ => KartTone.neutral,
+    },
   );
-
-  Color _statusColor(String status) => switch (status) {
-    'published' => const Color(0xFF17634A),
-    'pending_review' => const Color(0xFF9A6500),
-    'paused' => KartColors.primary,
-    _ => KartColors.muted,
-  };
 
   Widget _errorState() {
     final isExpired = _error?.contains('session has expired') == true;

@@ -6,6 +6,7 @@ import '../../core/auth/campus_api_client.dart';
 import '../../core/config/app_theme.dart';
 import '../../core/auth/clerk_context.dart';
 import '../../core/orders/campus_order.dart';
+import '../../core/widgets/kart_ui.dart';
 import 'data/admin_order_repository.dart';
 import 'domain/admin_order_workflow.dart';
 import 'admin_catalog_review_screen.dart';
@@ -58,7 +59,9 @@ class _AdminOrderOversightScreenState extends State<AdminOrderOversightScreen>
     if (provider != null) return provider();
     final auth = clerkAuthOrNull(context);
     if (auth == null) {
-      throw StateError('Clerk authentication is unavailable in this preview.');
+      throw StateError(
+        'Sign-in is unavailable right now. Please reopen the app.',
+      );
     }
     return (await auth.sessionToken()).jwt;
   }
@@ -171,11 +174,7 @@ class _AdminOrderOversightScreenState extends State<AdminOrderOversightScreen>
     } catch (error) {
       debugPrint('CampusKart administrator sign out failed: $error');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Unable to sign out. Please try again.'),
-          ),
-        );
+        KartToast.error(context, 'Unable to sign out. Please try again.');
       }
     } finally {
       if (mounted) setState(() => _signingOut = false);
@@ -184,11 +183,21 @@ class _AdminOrderOversightScreenState extends State<AdminOrderOversightScreen>
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: KartColors.surface,
+    backgroundColor: KartColors.canvas,
+    drawer: _buildDrawer(),
     appBar: AppBar(
       automaticallyImplyLeading: false,
+      leading: Builder(
+        builder: (scaffoldContext) => IconButton(
+          tooltip: 'Open menu',
+          icon: const Icon(Icons.menu_rounded),
+          onPressed: _signingOut
+              ? null
+              : () => Scaffold.of(scaffoldContext).openDrawer(),
+        ),
+      ),
+      titleSpacing: 0,
       title: const Text('Order oversight'),
-      backgroundColor: KartColors.surface,
       actions: [
         PopupMenuButton<String>(
           tooltip: 'Administrator tools',
@@ -220,24 +229,31 @@ class _AdminOrderOversightScreenState extends State<AdminOrderOversightScreen>
         ),
       ],
     ),
-    bottomNavigationBar: SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-        child: OutlinedButton.icon(
-          onPressed: _signingOut || _advancingOrderId != null
-              ? null
-              : () => _signOut(),
-          icon: _signingOut
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    semanticsLabel: 'Signing out',
-                  ),
-                )
-              : const Icon(Icons.logout_rounded),
-          label: Text(_signingOut ? 'Signing out...' : 'Sign out'),
+    bottomNavigationBar: DecoratedBox(
+      decoration: const BoxDecoration(
+        color: KartColors.surface,
+        border: Border(top: BorderSide(color: KartColors.line, width: 1)),
+      ),
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+          child: OutlinedButton.icon(
+            onPressed: _signingOut || _advancingOrderId != null
+                ? null
+                : () => _signOut(),
+            style: OutlinedButton.styleFrom(foregroundColor: KartColors.ink),
+            icon: _signingOut
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      semanticsLabel: 'Signing out',
+                    ),
+                  )
+                : const Icon(Icons.logout_rounded, size: 18),
+            label: Text(_signingOut ? 'Signing out...' : 'Sign out'),
+          ),
         ),
       ),
     ),
@@ -257,12 +273,17 @@ class _AdminOrderOversightScreenState extends State<AdminOrderOversightScreen>
               ],
             )
           : _orders.isEmpty
-          ? CustomScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
+          ? const CustomScrollView(
+              physics: AlwaysScrollableScrollPhysics(),
               slivers: [
                 SliverFillRemaining(
                   hasScrollBody: false,
-                  child: const Center(child: Text('No orders to oversee.')),
+                  child: KartStateView(
+                    icon: Icons.inbox_outlined,
+                    title: 'No orders to oversee.',
+                    message:
+                        'Active and recent campus orders will appear here for review.',
+                  ),
                 ),
               ],
             )
@@ -270,9 +291,110 @@ class _AdminOrderOversightScreenState extends State<AdminOrderOversightScreen>
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(16),
               itemCount: _orders.length,
-              separatorBuilder: (context, index) => const SizedBox(height: 12),
+              separatorBuilder: (context, index) => const SizedBox(height: 10),
               itemBuilder: (context, index) => _card(_orders[index]),
             ),
+    ),
+  );
+
+  Widget _buildDrawer() => KartDrawer(
+    workspaceLabel: 'Administrator',
+    sections: [
+      KartDrawerSection(
+        heading: 'Orders & support',
+        items: [
+          KartDrawerItem(
+            icon: Icons.dashboard_outlined,
+            label: 'Order oversight',
+            selected: true,
+            onTap: () => Navigator.pop(context),
+          ),
+          KartDrawerItem(
+            icon: Icons.receipt_long_outlined,
+            label: 'Order management',
+            onTap: () {
+              Navigator.pop(context);
+              _openTool('orders');
+            },
+          ),
+          KartDrawerItem(
+            icon: Icons.support_agent_rounded,
+            label: 'Support requests',
+            onTap: () {
+              Navigator.pop(context);
+              _openTool('support');
+            },
+          ),
+        ],
+      ),
+      KartDrawerSection(
+        heading: 'Catalog & access',
+        items: [
+          KartDrawerItem(
+            icon: Icons.rate_review_outlined,
+            label: 'Catalog review',
+            onTap: () {
+              Navigator.pop(context);
+              _openTool('review');
+            },
+          ),
+          KartDrawerItem(
+            icon: Icons.inventory_2_outlined,
+            label: 'Product management',
+            onTap: () {
+              Navigator.pop(context);
+              _openTool('products');
+            },
+          ),
+          KartDrawerItem(
+            icon: Icons.storefront_outlined,
+            label: 'Supplier approvals',
+            onTap: () {
+              Navigator.pop(context);
+              _openTool('suppliers');
+            },
+          ),
+          KartDrawerItem(
+            icon: Icons.people_outline_rounded,
+            label: 'Account access',
+            onTap: () {
+              Navigator.pop(context);
+              _openTool('accounts');
+            },
+          ),
+        ],
+      ),
+      KartDrawerSection(
+        heading: 'Finance & audit',
+        items: [
+          KartDrawerItem(
+            icon: Icons.payments_outlined,
+            label: 'Payment reconciliation',
+            onTap: () {
+              Navigator.pop(context);
+              _openTool('payments');
+            },
+          ),
+          KartDrawerItem(
+            icon: Icons.history_rounded,
+            label: 'Audit log',
+            onTap: () {
+              Navigator.pop(context);
+              _openTool('audit');
+            },
+          ),
+        ],
+      ),
+    ],
+    footer: OutlinedButton.icon(
+      onPressed: _signingOut || _advancingOrderId != null
+          ? null
+          : () {
+              Navigator.pop(context);
+              _signOut();
+            },
+      icon: const Icon(Icons.logout_rounded, size: 18),
+      label: const Text('Sign out'),
     ),
   );
 
@@ -294,36 +416,18 @@ class _AdminOrderOversightScreenState extends State<AdminOrderOversightScreen>
 
   Widget _buildError() {
     final isExpired = _error?.contains('session has expired') == true;
-
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              isExpired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
-              size: 42,
-              color: KartColors.muted,
-              semanticLabel: 'Order oversight unavailable',
-            ),
-            const SizedBox(height: 14),
-            Text(_error!, textAlign: TextAlign.center),
-            const SizedBox(height: 18),
-            FilledButton.tonalIcon(
-              onPressed: isExpired
-                  ? _signingOut
-                        ? null
-                        : () => _signOut(returnToSignIn: true)
-                  : _loadOrders,
-              icon: Icon(
-                isExpired ? Icons.login_rounded : Icons.refresh_rounded,
-              ),
-              label: Text(isExpired ? 'Sign in' : 'Retry'),
-            ),
-          ],
-        ),
-      ),
+    return KartStateView(
+      icon: isExpired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
+      tone: isExpired ? KartTone.warning : KartTone.neutral,
+      semanticLabel: 'Order oversight unavailable',
+      message: _error!,
+      actionLabel: isExpired ? 'Sign in' : 'Retry',
+      actionIcon: isExpired ? Icons.login_rounded : Icons.refresh_rounded,
+      onAction: isExpired
+          ? _signingOut
+                ? null
+                : () => _signOut(returnToSignIn: true)
+          : _loadOrders,
     );
   }
 
@@ -336,12 +440,8 @@ class _AdminOrderOversightScreenState extends State<AdminOrderOversightScreen>
           'preparing',
           'ready',
         ].contains(order.status);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: KartColors.canvas,
-        borderRadius: BorderRadius.circular(16),
-      ),
+    return KartCard(
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -352,7 +452,8 @@ class _AdminOrderOversightScreenState extends State<AdminOrderOversightScreen>
                   order.orderReference,
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
-                    fontSize: 15,
+                    fontSize: 15.5,
+                    letterSpacing: -0.2,
                   ),
                 ),
               ),
@@ -362,24 +463,31 @@ class _AdminOrderOversightScreenState extends State<AdminOrderOversightScreen>
           const SizedBox(height: 6),
           Text(
             '${order.pickupLocation} • ${order.formattedTotal}',
-            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
           ),
-          if (order.pickupDate != null) Text(order.pickupSchedule),
-          if (order.alert != null)
+          if (order.pickupDate != null) ...[
+            const SizedBox(height: 2),
             Text(
-              order.alert!,
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.error,
-                fontWeight: FontWeight.bold,
-              ),
+              order.pickupSchedule,
+              style: const TextStyle(color: KartColors.muted, fontSize: 12.5),
             ),
+          ],
+          if (order.alert != null) ...[
+            const SizedBox(height: 8),
+            KartBanner(tone: KartTone.danger, message: order.alert!),
+          ],
+          const SizedBox(height: 6),
           OrderProgress(order, showActor: true),
           if (canAdvance) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             SizedBox(
               width: double.infinity,
-              height: 40,
+              height: 42,
               child: FilledButton.tonal(
+                style: FilledButton.styleFrom(
+                  backgroundColor: KartColors.subtle,
+                  foregroundColor: KartColors.ink,
+                ),
                 onPressed: _advancingOrderId != null || _signingOut
                     ? null
                     : () => _advance(order),
@@ -392,10 +500,7 @@ class _AdminOrderOversightScreenState extends State<AdminOrderOversightScreen>
                           semanticsLabel: 'Advancing order status',
                         ),
                       )
-                    : Text(
-                        'Move to ${_nextLabel(order.status)}',
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
+                    : Text('Move to ${_nextLabel(order.status)}'),
               ),
             ),
           ],
@@ -404,23 +509,15 @@ class _AdminOrderOversightScreenState extends State<AdminOrderOversightScreen>
     );
   }
 
-  Widget _statusChip(String status) => Semantics(
-    label: 'Order status: ${_label(status)}',
-    child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: const Color(0xFF17634A).withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(
-        _label(status),
-        style: const TextStyle(
-          color: Color(0xFF17634A),
-          fontWeight: FontWeight.w700,
-          fontSize: 12,
-        ),
-      ),
-    ),
+  Widget _statusChip(String status) => KartStatusBadge(
+    label: _label(status),
+    semanticLabel: 'Order status: ${_label(status)}',
+    tone: switch (status) {
+      'ready' || 'completed' => KartTone.success,
+      'cancelled' || 'rejected' => KartTone.danger,
+      'placed' => KartTone.warning,
+      _ => KartTone.info,
+    },
   );
   String _label(String status) => status[0].toUpperCase() + status.substring(1);
   String _nextLabel(String status) => switch (status) {

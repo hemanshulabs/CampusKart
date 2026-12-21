@@ -135,7 +135,7 @@ class PushNotifications {
     if (!_ready) {
       if (!request) return;
       throw const CampusApiException(
-        'Firebase still needs setup. Your in-app order inbox remains available.',
+        'Push notifications still need setup. Your in-app order inbox remains available.',
       );
     }
     if (_session == null) {

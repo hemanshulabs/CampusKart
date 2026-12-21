@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/config/app_theme.dart';
+import '../../core/widgets/kart_ui.dart';
 
 class SessionExpiredScreen extends StatelessWidget {
   const SessionExpiredScreen({super.key, required this.onContinue});
@@ -16,44 +17,16 @@ class SessionExpiredScreen extends StatelessWidget {
         slivers: [
           SliverFillRemaining(
             hasScrollBody: false,
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Icon(
-                    Icons.lock_clock_outlined,
-                    size: 64,
-                    color: KartColors.primary,
-                    semanticLabel: 'Session expired',
-                  ),
-                  const SizedBox(height: 24),
-                  const Text(
-                    'Your session has expired',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 26,
-                      fontWeight: FontWeight.w800,
-                      color: KartColors.ink,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'For your security, sign in again to continue using CampusKart.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: KartColors.muted, height: 1.5),
-                  ),
-                  const SizedBox(height: 32),
-                  SizedBox(
-                    height: 48,
-                    child: FilledButton(
-                      onPressed: onContinue,
-                      child: const Text('Return to sign in'),
-                    ),
-                  ),
-                ],
-              ),
+            child: KartStateView(
+              icon: Icons.lock_clock_outlined,
+              tone: KartTone.warning,
+              semanticLabel: 'Session expired',
+              title: 'Your session has expired',
+              message:
+                  'For your security, sign in again to continue using CampusKart.',
+              actionLabel: 'Return to sign in',
+              actionIcon: Icons.login_rounded,
+              onAction: onContinue,
             ),
           ),
         ],

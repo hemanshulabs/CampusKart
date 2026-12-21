@@ -5,6 +5,7 @@ import '../../core/auth/campus_api_client.dart';
 import '../../core/catalog/campus_supplier_product.dart';
 import '../../core/catalog/catalog_category.dart';
 import '../../core/config/app_theme.dart';
+import '../../core/widgets/kart_ui.dart';
 import '../auth/sign_in_screen.dart';
 import 'data/supplier_workspace_repository.dart';
 import 'domain/supplier_workflow.dart';
@@ -141,9 +142,7 @@ class _SupplierEditProductScreenState extends State<SupplierEditProductScreen> {
         ),
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Product updated and sent for review.')),
-      );
+      KartToast.success(context, 'Product updated and sent for review.');
       Navigator.pop(context, true);
     } on CampusApiException catch (error) {
       if (mounted) _showError(error.message);
@@ -159,9 +158,7 @@ class _SupplierEditProductScreenState extends State<SupplierEditProductScreen> {
     }
   }
 
-  void _showError(String message) => ScaffoldMessenger.of(
-    context,
-  ).showSnackBar(SnackBar(content: Text(message)));
+  void _showError(String message) => KartToast.error(context, message);
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -319,46 +316,23 @@ class _SupplierEditProductScreenState extends State<SupplierEditProductScreen> {
 
   Widget _buildError() {
     final isExpired = _error!.contains('session has expired');
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              isExpired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
-              size: 42,
-              color: KartColors.muted,
-              semanticLabel: isExpired
-                  ? 'Session expired'
-                  : 'Categories unavailable',
-            ),
-            const SizedBox(height: 14),
-            Text(
-              _error!,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: KartColors.muted, height: 1.45),
-            ),
-            const SizedBox(height: 18),
-            FilledButton.tonalIcon(
-              onPressed: isExpired
-                  ? () async {
-                      await ClerkAuth.of(context, listen: false).signOut();
-                      if (!mounted) return;
-                      Navigator.of(context).pushAndRemoveUntil(
-                        MaterialPageRoute(builder: (_) => const SignInScreen()),
-                        (route) => false,
-                      );
-                    }
-                  : _loadCategories,
-              icon: Icon(
-                isExpired ? Icons.login_rounded : Icons.refresh_rounded,
-              ),
-              label: Text(isExpired ? 'Sign in' : 'Retry'),
-            ),
-          ],
-        ),
-      ),
+    return KartStateView(
+      icon: isExpired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
+      tone: isExpired ? KartTone.warning : KartTone.neutral,
+      semanticLabel: isExpired ? 'Session expired' : 'Categories unavailable',
+      message: _error!,
+      actionLabel: isExpired ? 'Sign in' : 'Retry',
+      actionIcon: isExpired ? Icons.login_rounded : Icons.refresh_rounded,
+      onAction: isExpired
+          ? () async {
+              await ClerkAuth.of(context, listen: false).signOut();
+              if (!mounted) return;
+              Navigator.of(context).pushAndRemoveUntil(
+                MaterialPageRoute(builder: (_) => const SignInScreen()),
+                (route) => false,
+              );
+            }
+          : _loadCategories,
     );
   }
 }

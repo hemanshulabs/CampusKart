@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../core/admin/campus_audit_event.dart';
 import '../../core/auth/campus_api_client.dart';
 import '../../core/config/app_theme.dart';
+import '../../core/widgets/kart_ui.dart';
 import 'data/admin_audit_repository.dart';
 import '../auth/sign_in_screen.dart';
 
@@ -193,30 +194,12 @@ class _AdminAuditLogScreenState extends State<AdminAuditLogScreen> {
     ),
   );
 
-  Widget _intro() => Container(
-    padding: const EdgeInsets.all(18),
-    decoration: BoxDecoration(
-      color: KartColors.ink,
-      borderRadius: BorderRadius.circular(20),
-    ),
-    child: const Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Operational history',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 20,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        SizedBox(height: 6),
-        Text(
-          'Read-only records of access, catalog, order, payment and support actions.',
-          style: TextStyle(color: Colors.white70),
-        ),
-      ],
-    ),
+  Widget _intro() => const KartHeroCard(
+    eyebrow: 'Audit trail',
+    title: 'Operational history',
+    subtitle:
+        'Read-only records of access, catalog, order, payment and support actions.',
+    icon: Icons.history_rounded,
   );
 
   Widget _searchField() => TextField(
@@ -280,30 +263,51 @@ class _AdminAuditLogScreenState extends State<AdminAuditLogScreen> {
     ),
   );
 
-  Widget _eventCard(CampusAuditEvent event) => Container(
+  Widget _eventCard(CampusAuditEvent event) => KartCard(
     margin: const EdgeInsets.only(bottom: 8),
-    decoration: BoxDecoration(
-      color: KartColors.canvas,
-      borderRadius: BorderRadius.circular(12),
-    ),
-    child: ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      leading: CircleAvatar(
-        backgroundColor: _sourceColor(event.source).withValues(alpha: .13),
-        foregroundColor: _sourceColor(event.source),
-        radius: 20,
-        child: Icon(_sourceIcon(event.source), size: 20),
-      ),
-      title: Text(
-        _actionLabel(event.action),
-        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
-      ),
-      subtitle: Text(
-        '${event.actor} · ${_timestamp(event.createdAt)}',
-        style: const TextStyle(fontSize: 12),
-      ),
-      trailing: const Icon(Icons.chevron_right_rounded, size: 20),
-      onTap: () => _showDetail(event),
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+    onTap: () => _showDetail(event),
+    child: Row(
+      children: [
+        Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(
+            color: _sourceColor(event.source).withValues(alpha: .12),
+            borderRadius: BorderRadius.circular(KartRadii.sm),
+          ),
+          child: Icon(
+            _sourceIcon(event.source),
+            size: 19,
+            color: _sourceColor(event.source),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                _actionLabel(event.action),
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                '${event.actor} · ${_timestamp(event.createdAt)}',
+                style: const TextStyle(fontSize: 12, color: KartColors.muted),
+              ),
+            ],
+          ),
+        ),
+        const Icon(
+          Icons.chevron_right_rounded,
+          size: 18,
+          color: KartColors.muted,
+        ),
+      ],
     ),
   );
 

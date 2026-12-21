@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/config/app_theme.dart';
+import '../../core/widgets/kart_ui.dart';
 
 class AccessInformationScreen extends StatelessWidget {
   const AccessInformationScreen({super.key});
@@ -64,50 +65,17 @@ class AccessInformationScreen extends StatelessWidget {
                   'The app is intended for campus access. Use staff Wi-Fi or the college-approved VPN when one is available.',
             ),
             const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: KartColors.canvas,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Row(
-                children: [
-                  Icon(
-                    Icons.info_outline_rounded,
-                    size: 20,
-                    color: KartColors.muted,
-                  ),
-                  SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'Access checks are completed by the secure CampusKart server. This screen does not grant access.',
-                      style: TextStyle(
-                        fontSize: 12,
-                        height: 1.4,
-                        fontWeight: FontWeight.w500,
-                        color: KartColors.muted,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+            const KartBanner(
+              message:
+                  'Access is verified automatically when you sign in. This screen is for guidance only.',
+              tone: KartTone.neutral,
             ),
             const SizedBox(height: 26),
             SizedBox(
               height: 52,
               child: FilledButton(
                 onPressed: () => Navigator.of(context).pop(),
-                style: FilledButton.styleFrom(
-                  backgroundColor: KartColors.primary,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(15),
-                  ),
-                ),
-                child: const Text(
-                  'Back to sign in',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
+                child: const Text('Back to sign in'),
               ),
             ),
           ],
@@ -131,26 +99,21 @@ class _AccessStep extends StatelessWidget {
   final String body;
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => KartCard(
     padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      border: Border.all(color: KartColors.line),
-      borderRadius: BorderRadius.circular(19),
-    ),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
-          height: 43,
-          width: 43,
+          height: 44,
+          width: 44,
           decoration: BoxDecoration(
-            color: KartColors.canvas,
-            borderRadius: BorderRadius.circular(14),
+            color: KartColors.primarySoft,
+            borderRadius: BorderRadius.circular(KartRadii.md),
           ),
           child: Icon(icon, size: 21, color: KartColors.primary),
         ),
-        const SizedBox(width: 13),
+        const SizedBox(width: 14),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -158,25 +121,26 @@ class _AccessStep extends StatelessWidget {
               Text(
                 'STEP $number',
                 style: const TextStyle(
-                  fontSize: 9,
-                  letterSpacing: 1,
+                  fontSize: 10.5,
+                  letterSpacing: 0.9,
                   color: KartColors.primary,
                   fontWeight: FontWeight.w800,
                 ),
               ),
-              const SizedBox(height: 5),
+              const SizedBox(height: 4),
               Text(
                 title,
                 style: const TextStyle(
-                  fontSize: 14,
+                  fontSize: 15,
                   fontWeight: FontWeight.w800,
+                  letterSpacing: -0.2,
                 ),
               ),
-              const SizedBox(height: 5),
+              const SizedBox(height: 4),
               Text(
                 body,
                 style: const TextStyle(
-                  fontSize: 11,
+                  fontSize: 13,
                   height: 1.45,
                   color: KartColors.muted,
                 ),

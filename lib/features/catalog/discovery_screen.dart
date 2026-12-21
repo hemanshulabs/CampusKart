@@ -5,6 +5,7 @@ import '../../core/auth/campus_api_client.dart';
 import '../../core/catalog/catalog_category.dart';
 import '../../core/catalog/catalog_product.dart';
 import '../../core/config/app_theme.dart';
+import '../../core/widgets/kart_ui.dart';
 import '../auth/sign_in_screen.dart';
 import 'data/staff_catalog_repository.dart';
 import 'domain/catalog_category_selection.dart';
@@ -192,14 +193,33 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
     );
   }
 
-  Widget _buildSearch() => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+  Widget _buildSearch() => Container(
+    color: KartColors.surface,
+    padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
     child: TextField(
       controller: _searchController,
       textInputAction: TextInputAction.search,
       onSubmitted: _submitSearch,
       decoration: InputDecoration(
         hintText: 'Search products',
+        filled: true,
+        fillColor: KartColors.subtle,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 12,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(KartRadii.pill),
+          borderSide: BorderSide.none,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(KartRadii.pill),
+          borderSide: BorderSide.none,
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(KartRadii.pill),
+          borderSide: const BorderSide(color: KartColors.ink, width: 1.2),
+        ),
         prefixIcon: const Icon(Icons.search_rounded),
         suffixIcon: _query.isEmpty
             ? null
@@ -215,8 +235,10 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
     ),
   );
 
-  Widget _buildCategoryFilters() => SizedBox(
-    height: 48,
+  Widget _buildCategoryFilters() => Container(
+    color: KartColors.surface,
+    padding: const EdgeInsets.only(bottom: 10),
+    height: 52,
     child: ListView(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       scrollDirection: Axis.horizontal,
@@ -237,6 +259,11 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
       child: ChoiceChip(
         label: Text(label),
         selected: selected,
+        labelStyle: TextStyle(
+          color: selected ? Colors.white : KartColors.ink,
+          fontWeight: FontWeight.w700,
+          fontSize: 13,
+        ),
         onSelected: (_) {
           if (selected) return;
           setState(() => _selectedCategoryId = categoryId);
@@ -261,24 +288,41 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
         ),
         Semantics(
           label: 'Sort catalog products by',
-          child: DropdownButtonHideUnderline(
-            child: DropdownButton<CatalogSort>(
-              value: _sort,
-              isDense: true,
-              onChanged: (value) {
-                if (value != null) setState(() => _sort = value);
-              },
-              items: const [
-                DropdownMenuItem(value: CatalogSort.name, child: Text('Name')),
-                DropdownMenuItem(
-                  value: CatalogSort.price,
-                  child: Text('Price'),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: KartColors.surface,
+              borderRadius: BorderRadius.circular(KartRadii.pill),
+              border: Border.all(color: KartColors.line),
+            ),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<CatalogSort>(
+                value: _sort,
+                isDense: true,
+                style: const TextStyle(
+                  fontFamily: 'CampusSans',
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: KartColors.ink,
                 ),
-                DropdownMenuItem(
-                  value: CatalogSort.availability,
-                  child: Text('Availability'),
-                ),
-              ],
+                onChanged: (value) {
+                  if (value != null) setState(() => _sort = value);
+                },
+                items: const [
+                  DropdownMenuItem(
+                    value: CatalogSort.name,
+                    child: Text('Name'),
+                  ),
+                  DropdownMenuItem(
+                    value: CatalogSort.price,
+                    child: Text('Price'),
+                  ),
+                  DropdownMenuItem(
+                    value: CatalogSort.availability,
+                    child: Text('Availability'),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -311,55 +355,43 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
 
   Widget _buildError() {
     final isExpired = _error!.contains('session has expired');
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              isExpired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
-              size: 48,
-              color: KartColors.muted,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              _error!,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: KartColors.muted, height: 1.4),
-            ),
-            const SizedBox(height: 20),
-            FilledButton.tonalIcon(
-              onPressed: isExpired
-                  ? () async {
-                      await ClerkAuth.of(context, listen: false).signOut();
-                      if (!mounted) return;
-                      Navigator.of(context).pushAndRemoveUntil(
-                        MaterialPageRoute(builder: (_) => const SignInScreen()),
-                        (route) => false,
-                      );
-                    }
-                  : () => _loadCatalog(reset: true),
-              icon: Icon(
-                isExpired ? Icons.login_rounded : Icons.refresh_rounded,
-              ),
-              label: Text(isExpired ? 'Sign in' : 'Retry'),
-            ),
-          ],
-        ),
-      ),
+    return KartStateView(
+      icon: isExpired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
+      tone: isExpired ? KartTone.warning : KartTone.neutral,
+      message: _error!,
+      actionLabel: isExpired ? 'Sign in' : 'Retry',
+      actionIcon: isExpired ? Icons.login_rounded : Icons.refresh_rounded,
+      onAction: isExpired
+          ? () async {
+              await ClerkAuth.of(context, listen: false).signOut();
+              if (!mounted) return;
+              Navigator.of(context).pushAndRemoveUntil(
+                MaterialPageRoute(builder: (_) => const SignInScreen()),
+                (route) => false,
+              );
+            }
+          : () => _loadCatalog(reset: true),
     );
   }
 
-  Widget _buildEmpty() => const Center(
-    child: Padding(
-      padding: EdgeInsets.all(28),
-      child: Text(
-        'No products match this search yet.',
-        textAlign: TextAlign.center,
-        style: TextStyle(color: KartColors.muted, height: 1.4),
-      ),
-    ),
+  Widget _buildEmpty() => KartStateView(
+    icon: Icons.search_off_rounded,
+    title: 'No matching products',
+    message: 'No products match this search yet.',
+    actionLabel: _query.isNotEmpty || _selectedCategoryId != null
+        ? 'Clear filters'
+        : null,
+    actionIcon: Icons.filter_alt_off_outlined,
+    onAction: _query.isNotEmpty || _selectedCategoryId != null
+        ? () {
+            _searchController.clear();
+            setState(() {
+              _query = '';
+              _selectedCategoryId = null;
+            });
+            _loadCatalog(reset: true);
+          }
+        : null,
   );
 }
 
@@ -371,87 +403,110 @@ class _ProductCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final inStock = product.stockQuantity > 0;
-    return Card(
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => ProductDetailsScreen(productId: product.id),
-          ),
+    return KartCard(
+      padding: const EdgeInsets.all(10),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => ProductDetailsScreen(productId: product.id),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Container(
-                width: double.infinity,
-                color: KartColors.canvas,
-                child: product.imageUrl == null
-                    ? const Center(
-                        child: Icon(
-                          Icons.shopping_basket_outlined,
-                          size: 44,
-                          color: KartColors.muted,
-                          semanticLabel: 'No product image',
-                        ),
-                      )
-                    : Image.network(
-                        product.imageUrl!,
-                        fit: BoxFit.cover,
-                        semanticLabel: 'Product image for ${product.name}',
-                        errorBuilder: (context, error, stackTrace) =>
-                            const Center(
-                              child: Icon(
-                                Icons.broken_image_outlined,
-                                semanticLabel: 'Failed to load product image',
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Container(
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    color: KartColors.subtle,
+                    borderRadius: BorderRadius.circular(KartRadii.md),
+                  ),
+                  child: product.imageUrl == null
+                      ? const Center(
+                          child: Icon(
+                            Icons.shopping_basket_outlined,
+                            size: 40,
+                            color: KartColors.muted,
+                            semanticLabel: 'No product image',
+                          ),
+                        )
+                      : Image.network(
+                          product.imageUrl!,
+                          fit: BoxFit.cover,
+                          semanticLabel: 'Product image for ${product.name}',
+                          errorBuilder: (context, error, stackTrace) =>
+                              const Center(
+                                child: Icon(
+                                  Icons.broken_image_outlined,
+                                  semanticLabel: 'Failed to load product image',
+                                ),
                               ),
-                            ),
+                        ),
+                ),
+                if (!inStock)
+                  Positioned(
+                    left: 6,
+                    bottom: 6,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 3,
                       ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    product.name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${product.formattedPrice} / ${product.unit}',
-                    style: const TextStyle(
-                      color: KartColors.muted,
-                      fontSize: 12,
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  Semantics(
-                    label: inStock
-                        ? 'Stock status: ${product.stockQuantity} available'
-                        : 'Stock status: Out of stock',
-                    child: Text(
-                      inStock
-                          ? '${product.stockQuantity} available'
-                          : 'Out of stock',
-                      style: TextStyle(
-                        color: inStock
-                            ? Colors.green.shade700
-                            : KartColors.primary,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
+                      decoration: BoxDecoration(
+                        color: KartColors.ink.withValues(alpha: 0.85),
+                        borderRadius: BorderRadius.circular(KartRadii.pill),
+                      ),
+                      child: const Text(
+                        'Out of stock',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ),
-                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            product.name,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 13.5,
+              height: 1.25,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${product.formattedPrice} / ${product.unit}',
+            style: const TextStyle(
+              color: KartColors.ink,
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
+          ),
+          const SizedBox(height: 3),
+          Semantics(
+            label: inStock
+                ? 'Stock status: ${product.stockQuantity} available'
+                : 'Stock status: Out of stock',
+            child: Text(
+              inStock ? '${product.stockQuantity} available' : 'Out of stock',
+              style: TextStyle(
+                color: inStock ? KartColors.success : KartColors.danger,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

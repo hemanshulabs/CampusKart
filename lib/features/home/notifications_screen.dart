@@ -7,6 +7,7 @@ import '../../core/auth/campus_api_client.dart';
 import '../../core/config/app_theme.dart';
 import '../../core/notifications/campus_notification.dart';
 import '../../core/notifications/push_notifications.dart';
+import '../../core/widgets/kart_ui.dart';
 import '../auth/sign_in_screen.dart';
 import 'data/notification_repository.dart';
 
@@ -60,20 +61,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     try {
       await _push.refresh(request: true);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Push notifications enabled.')),
-        );
+        KartToast.success(context, 'Push notifications enabled.');
       }
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              error is CampusApiException
-                  ? error.message
-                  : 'Unable to enable push notifications. Please retry.',
-            ),
-          ),
+        KartToast.error(
+          context,
+          error is CampusApiException
+              ? error.message
+              : 'Unable to enable push notifications. Please retry.',
         );
       }
     } finally {
@@ -155,20 +151,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             .toList(growable: false);
       });
     } on CampusApiException catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(error.message)));
-      }
+      if (mounted) KartToast.error(context, error.message);
     } catch (error) {
       debugPrint('CampusKart notification read update failed: $error');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Unable to mark this update as read. Reconnect and tap it again.',
-            ),
-          ),
+        KartToast.error(
+          context,
+          'Unable to mark this update as read. Reconnect and tap it again.',
         );
       }
     } finally {
@@ -178,7 +167,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: KartColors.surface,
+    backgroundColor: KartColors.canvas,
     appBar: AppBar(
       title: const Text('Notifications'),
       actions: [
@@ -205,138 +194,188 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               ],
             )
           : _notifications.isEmpty
-          ? ListView(
+          ? CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
-              children: const [
-                SizedBox(height: 180),
-                Icon(
-                  Icons.notifications_none_rounded,
-                  size: 64,
-                  color: KartColors.muted,
-                  semanticLabel: 'No notifications',
+              slivers: const [
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: KartStateView(
+                    icon: Icons.notifications_none_rounded,
+                    semanticLabel: 'No notifications',
+                    title: 'No order updates yet',
+                    message:
+                        'Order status updates and pickup alerts will appear here.',
+                  ),
                 ),
-                SizedBox(height: 16),
-                Center(child: Text('No order updates yet')),
               ],
             )
-          : ListView.separated(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.all(16),
-              itemCount: _notifications.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 8),
-              itemBuilder: (_, index) => _buildCard(_notifications[index]),
-            ),
+          : _buildGroupedList(),
     ),
   );
 
-  Widget _buildError() {
-    final isExpired = _error!.contains('session has expired');
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              isExpired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
-              size: 42,
-              color: KartColors.muted,
-              semanticLabel: isExpired
-                  ? 'Session expired'
-                  : 'Notifications unavailable',
-            ),
-            const SizedBox(height: 14),
-            Text(
-              _error!,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: KartColors.muted, height: 1.45),
-            ),
-            const SizedBox(height: 18),
-            FilledButton.tonalIcon(
-              onPressed: isExpired
-                  ? () async {
-                      await ClerkAuth.of(context, listen: false).signOut();
-                      if (!mounted) return;
-                      Navigator.of(context).pushAndRemoveUntil(
-                        MaterialPageRoute(builder: (_) => const SignInScreen()),
-                        (route) => false,
-                      );
-                    }
-                  : _loadNotifications,
-              icon: Icon(
-                isExpired ? Icons.login_rounded : Icons.refresh_rounded,
+  Widget _buildGroupedList() {
+    final groups = <String, List<CampusNotification>>{};
+    for (final item in _notifications) {
+      final key = _dateGroupLabel(item.createdAt);
+      groups.putIfAbsent(key, () => []).add(item);
+    }
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(16),
+      children: [
+        for (final entry in groups.entries) ...[
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 8, top: 4),
+            child: Text(
+              entry.key.toUpperCase(),
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.7,
+                color: KartColors.muted,
               ),
-              label: Text(isExpired ? 'Sign in' : 'Retry'),
             ),
+          ),
+          for (final item in entry.value) ...[
+            _buildCard(item),
+            const SizedBox(height: 8),
           ],
-        ),
-      ),
+          const SizedBox(height: 6),
+        ],
+      ],
     );
   }
 
-  Widget _buildCard(CampusNotification notification) => InkWell(
-    borderRadius: BorderRadius.circular(12),
+  String _dateGroupLabel(DateTime date) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(date.year, date.month, date.day);
+    final diff = today.difference(day).inDays;
+    if (diff == 0) return 'Today';
+    if (diff == 1) return 'Yesterday';
+    return '${date.day}/${date.month}/${date.year}';
+  }
+
+  Widget _buildError() {
+    final isExpired = _error!.contains('session has expired');
+    return KartStateView(
+      icon: isExpired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
+      tone: isExpired ? KartTone.warning : KartTone.neutral,
+      semanticLabel: isExpired
+          ? 'Session expired'
+          : 'Notifications unavailable',
+      message: _error!,
+      actionLabel: isExpired ? 'Sign in' : 'Retry',
+      actionIcon: isExpired ? Icons.login_rounded : Icons.refresh_rounded,
+      onAction: isExpired
+          ? () async {
+              await ClerkAuth.of(context, listen: false).signOut();
+              if (!mounted) return;
+              Navigator.of(context).pushAndRemoveUntil(
+                MaterialPageRoute(builder: (_) => const SignInScreen()),
+                (route) => false,
+              );
+            }
+          : _loadNotifications,
+    );
+  }
+
+  Widget _buildCard(CampusNotification notification) => KartCard(
     onTap: () => _markRead(notification),
-    child: Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: notification.isRead
-            ? KartColors.surface
-            : KartColors.primary.withValues(alpha: 0.05),
-        border: Border.all(
-          color: notification.isRead
-              ? KartColors.line
-              : KartColors.primary.withValues(alpha: 0.3),
-        ),
-        borderRadius: BorderRadius.circular(12),
-      ),
+    padding: EdgeInsets.zero,
+    color: notification.isRead ? KartColors.surface : KartColors.primarySoft,
+    borderColor: notification.isRead
+        ? KartColors.line
+        : KartColors.primary.withValues(alpha: 0.22),
+    child: IntrinsicHeight(
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(
-            notification.isRead
-                ? Icons.notifications_none_rounded
-                : Icons.notifications_active_rounded,
-            color: notification.isRead ? KartColors.ink : KartColors.primary,
-            size: 20,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  notification.title,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 14,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  notification.body,
-                  style: const TextStyle(color: KartColors.muted, fontSize: 13),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  _formatDate(notification.createdAt),
-                  style: const TextStyle(fontSize: 11, color: KartColors.muted),
-                ),
-              ],
-            ),
-          ),
           if (!notification.isRead)
-            Padding(
-              padding: const EdgeInsets.only(left: 8, top: 4),
-              child: Semantics(
-                label: 'Unread notification',
-                child: const Icon(
-                  Icons.circle,
-                  size: 8,
-                  color: KartColors.primary,
-                ),
+            Container(width: 4, color: KartColors.primary),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: notification.isRead
+                          ? KartColors.subtle
+                          : KartColors.surface,
+                      borderRadius: BorderRadius.circular(KartRadii.sm),
+                    ),
+                    child: Icon(
+                      notification.isRead
+                          ? Icons.notifications_none_rounded
+                          : Icons.notifications_active_rounded,
+                      color: notification.isRead
+                          ? KartColors.inkSoft
+                          : KartColors.primary,
+                      size: 18,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                notification.title,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 14,
+                                  color: KartColors.ink,
+                                ),
+                              ),
+                            ),
+                            if (!notification.isRead)
+                              Padding(
+                                padding: const EdgeInsets.only(left: 8),
+                                child: Semantics(
+                                  label: 'Unread notification',
+                                  child: Container(
+                                    width: 8,
+                                    height: 8,
+                                    decoration: const BoxDecoration(
+                                      color: KartColors.primary,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          notification.body,
+                          style: const TextStyle(
+                            color: KartColors.muted,
+                            fontSize: 13,
+                            height: 1.4,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          _formatDate(notification.createdAt),
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: KartColors.muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
+          ),
         ],
       ),
     ),

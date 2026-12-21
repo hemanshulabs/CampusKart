@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../core/auth/campus_api_client.dart';
 import '../../core/config/app_theme.dart';
 import '../../core/orders/campus_order.dart';
+import '../../core/widgets/kart_ui.dart';
 import '../auth/sign_in_screen.dart';
 import 'data/staff_order_repository.dart';
 import 'order_details_screen.dart';
@@ -22,8 +23,25 @@ class OrderHistoryScreen extends StatefulWidget {
 class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
   late final StaffOrderRepository _repository;
   List<CampusOrder> _orders = const [];
+  String _filter = 'All';
   bool _loading = true;
   String? _error;
+
+  List<CampusOrder> get _visibleOrders => switch (_filter) {
+    'Active' =>
+      _orders
+          .where(
+            (o) => !{'completed', 'cancelled', 'rejected'}.contains(o.status),
+          )
+          .toList(growable: false),
+    'Completed' =>
+      _orders.where((o) => o.status == 'completed').toList(growable: false),
+    'Cancelled' =>
+      _orders
+          .where((o) => {'cancelled', 'rejected'}.contains(o.status))
+          .toList(growable: false),
+    _ => _orders,
+  };
 
   @override
   void initState() {
@@ -82,103 +100,91 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
               ],
             )
           : _orders.isEmpty
-          ? CustomScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
+          ? const CustomScrollView(
+              physics: AlwaysScrollableScrollPhysics(),
               slivers: [
-                SliverFillRemaining(hasScrollBody: false, child: _buildEmpty()),
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: KartStateView(
+                    icon: Icons.receipt_long_rounded,
+                    semanticLabel: 'No orders yet',
+                    title: 'No orders yet',
+                    message: 'Your confirmed orders will appear here.',
+                  ),
+                ),
               ],
             )
-          : ListView.separated(
+          : ListView(
               padding: const EdgeInsets.all(16),
               physics: const AlwaysScrollableScrollPhysics(),
-              itemCount: _orders.length,
-              separatorBuilder: (context, index) => const SizedBox(height: 12),
-              itemBuilder: (_, index) => _buildOrderCard(_orders[index]),
+              children: [
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: ['All', 'Active', 'Completed', 'Cancelled']
+                        .map(
+                          (filter) => Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: ChoiceChip(
+                              label: Text(filter),
+                              selected: _filter == filter,
+                              onSelected: (_) =>
+                                  setState(() => _filter = filter),
+                            ),
+                          ),
+                        )
+                        .toList(growable: false),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                if (_visibleOrders.isEmpty)
+                  KartStateView(
+                    icon: Icons.filter_list_off_rounded,
+                    title: 'No $_filter orders',
+                    message: 'Try another filter to see your other orders.',
+                  )
+                else
+                  for (final order in _visibleOrders) ...[
+                    _buildOrderCard(order),
+                    const SizedBox(height: 10),
+                  ],
+              ],
             ),
-    ),
-  );
-
-  Widget _buildEmpty() => Center(
-    child: Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: const [
-        Icon(
-          Icons.receipt_long_rounded,
-          size: 72,
-          color: KartColors.muted,
-          semanticLabel: 'No orders yet',
-        ),
-        SizedBox(height: 16),
-        Text(
-          'No orders yet',
-          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
-        ),
-        SizedBox(height: 8),
-        Text(
-          'Your confirmed orders will appear here.',
-          style: TextStyle(color: KartColors.muted),
-        ),
-      ],
     ),
   );
 
   Widget _buildError() {
     final isExpired = _error!.contains('session has expired');
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              isExpired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
-              size: 42,
-              color: KartColors.muted,
-              semanticLabel: isExpired
-                  ? 'Session expired'
-                  : 'Order history unavailable',
-            ),
-            const SizedBox(height: 14),
-            Text(
-              _error!,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: KartColors.muted, height: 1.45),
-            ),
-            const SizedBox(height: 18),
-            FilledButton.tonalIcon(
-              onPressed: isExpired
-                  ? () async {
-                      await ClerkAuth.of(context, listen: false).signOut();
-                      if (!mounted) return;
-                      Navigator.of(context).pushAndRemoveUntil(
-                        MaterialPageRoute(builder: (_) => const SignInScreen()),
-                        (route) => false,
-                      );
-                    }
-                  : () {
-                      setState(() {
-                        _loading = true;
-                        _error = null;
-                      });
-                      _loadOrders();
-                    },
-              icon: Icon(
-                isExpired ? Icons.login_rounded : Icons.refresh_rounded,
-              ),
-              label: Text(isExpired ? 'Sign in' : 'Retry'),
-            ),
-          ],
-        ),
-      ),
+    return KartStateView(
+      icon: isExpired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
+      tone: isExpired ? KartTone.warning : KartTone.neutral,
+      semanticLabel: isExpired
+          ? 'Session expired'
+          : 'Order history unavailable',
+      message: _error!,
+      actionLabel: isExpired ? 'Sign in' : 'Retry',
+      actionIcon: isExpired ? Icons.login_rounded : Icons.refresh_rounded,
+      onAction: isExpired
+          ? () async {
+              await ClerkAuth.of(context, listen: false).signOut();
+              if (!mounted) return;
+              Navigator.of(context).pushAndRemoveUntil(
+                MaterialPageRoute(builder: (_) => const SignInScreen()),
+                (route) => false,
+              );
+            }
+          : () {
+              setState(() {
+                _loading = true;
+                _error = null;
+              });
+              _loadOrders();
+            },
     );
   }
 
-  Widget _buildOrderCard(CampusOrder order) => Container(
+  Widget _buildOrderCard(CampusOrder order) => KartCard(
     padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(
-      color: KartColors.surface,
-      borderRadius: BorderRadius.circular(16),
-    ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -189,48 +195,67 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
               child: Text(
                 order.orderReference,
                 style: const TextStyle(
-                  fontSize: 16,
+                  fontSize: 15.5,
                   fontWeight: FontWeight.w800,
+                  letterSpacing: -0.2,
                 ),
               ),
             ),
-            _statusChip(order.status),
+            KartStatusBadge(
+              label: _label(order.status),
+              semanticLabel: 'Order status: ${_label(order.status)}',
+              tone: _tone(order.status),
+            ),
           ],
         ),
         const SizedBox(height: 8),
         Text(
           '${order.pickupLocation} • ${order.formattedTotal}',
-          style: const TextStyle(fontWeight: FontWeight.w600),
+          style: const TextStyle(
+            fontWeight: FontWeight.w600,
+            fontSize: 13.5,
+            color: KartColors.ink,
+          ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 3),
         Text(
           _formatDate(order.createdAt),
           style: const TextStyle(fontSize: 12, color: KartColors.muted),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         Row(
           children: [
             Expanded(
-              child: OutlinedButton(
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => OrderDetailsScreen(order: order),
+              child: SizedBox(
+                height: 40,
+                child: OutlinedButton(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => OrderDetailsScreen(order: order),
+                    ),
                   ),
+                  child: const Text('View details'),
                 ),
-                child: const Text('View details'),
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: FilledButton.tonal(
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => OrderTrackingScreen(order: order),
+              child: SizedBox(
+                height: 40,
+                child: FilledButton.tonal(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: KartColors.subtle,
+                    foregroundColor: KartColors.ink,
                   ),
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => OrderTrackingScreen(order: order),
+                    ),
+                  ),
+                  child: const Text('Track'),
                 ),
-                child: const Text('Track'),
               ),
             ),
           ],
@@ -239,26 +264,16 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
     ),
   );
 
-  Widget _statusChip(String status) => Semantics(
-    label: 'Order status: ${_label(status)}',
-    child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-      decoration: BoxDecoration(
-        color: const Color(0xFFE8F3EF),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(
-        _label(status),
-        style: const TextStyle(
-          color: Color(0xFF17634A),
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    ),
-  );
+  KartTone _tone(String status) => switch (status) {
+    'completed' || 'ready' => KartTone.success,
+    'cancelled' => KartTone.danger,
+    'placed' => KartTone.warning,
+    _ => KartTone.info,
+  };
 
-  String _label(String status) => status[0].toUpperCase() + status.substring(1);
+  String _label(String status) =>
+      status.isEmpty ? status : status[0].toUpperCase() + status.substring(1);
+
   String _formatDate(DateTime date) =>
       '${date.day}/${date.month}/${date.year} • ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
 }

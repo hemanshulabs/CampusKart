@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/auth/campus_api_client.dart';
 import '../../core/config/app_theme.dart';
 import '../../core/orders/campus_order.dart';
+import '../../core/widgets/kart_ui.dart';
 import '../auth/sign_in_screen.dart';
 import '../cart/shopping_cart_screen.dart';
 import 'data/staff_order_repository.dart';
@@ -122,47 +123,59 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                   ),
                 const SizedBox(height: 12),
                 _buildPickupCard(),
-                OutlinedButton.icon(
-                  onPressed: _loading
-                      ? null
-                      : () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => OrderPaymentScreen(order: _order),
+                const SizedBox(height: 16),
+                SizedBox(
+                  height: 48,
+                  child: OutlinedButton.icon(
+                    onPressed: _loading
+                        ? null
+                        : () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => OrderPaymentScreen(order: _order),
+                            ),
                           ),
-                        ),
-                  icon: const Icon(Icons.payments_outlined, size: 20),
-                  label: const Text('Payment status and options'),
+                    icon: const Icon(Icons.payments_outlined, size: 18),
+                    label: const Text('Payment status and options'),
+                  ),
                 ),
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: _loading || _reordering || _order.items.isEmpty
-                      ? null
-                      : () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => OrderTrackingScreen(order: _order),
+                const SizedBox(height: 10),
+                SizedBox(
+                  height: 48,
+                  child: OutlinedButton.icon(
+                    onPressed: _loading || _reordering || _order.items.isEmpty
+                        ? null
+                        : () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  OrderTrackingScreen(order: _order),
+                            ),
                           ),
-                        ),
-                  icon: const Icon(Icons.timeline_rounded, size: 20),
-                  label: const Text('Track order'),
+                    icon: const Icon(Icons.timeline_rounded, size: 18),
+                    label: const Text('Track order'),
+                  ),
                 ),
-                const SizedBox(height: 12),
-                FilledButton.icon(
-                  onPressed: _loading || _reordering || _order.items.isEmpty
-                      ? null
-                      : _reorder,
-                  icon: _reordering
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            semanticsLabel: 'Adding to basket',
-                          ),
-                        )
-                      : const Icon(Icons.replay_rounded, size: 20),
-                  label: Text(_reordering ? 'Adding to basket…' : 'Reorder'),
+                const SizedBox(height: 10),
+                SizedBox(
+                  height: 48,
+                  child: FilledButton.icon(
+                    onPressed: _loading || _reordering || _order.items.isEmpty
+                        ? null
+                        : _reorder,
+                    icon: _reordering
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                              semanticsLabel: 'Adding to basket',
+                            ),
+                          )
+                        : const Icon(Icons.replay_rounded, size: 18),
+                    label: Text(_reordering ? 'Adding to basket…' : 'Reorder'),
+                  ),
                 ),
               ],
             ),
@@ -177,63 +190,41 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
 
   Widget _buildError() {
     final isExpired = _error!.contains('session has expired');
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              isExpired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
-              size: 56,
-              color: KartColors.muted,
-              semanticLabel: isExpired
-                  ? 'Session expired'
-                  : 'Order details unavailable',
-            ),
-            const SizedBox(height: 12),
-            Text(
-              _error!,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: KartColors.muted, height: 1.45),
-            ),
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: isExpired
-                  ? () async {
-                      await ClerkAuth.of(context, listen: false).signOut();
-                      if (!mounted) return;
-                      Navigator.of(context).pushAndRemoveUntil(
-                        MaterialPageRoute(builder: (_) => const SignInScreen()),
-                        (route) => false,
-                      );
-                    }
-                  : _loadOrder,
-              icon: Icon(
-                isExpired ? Icons.login_rounded : Icons.refresh_rounded,
-              ),
-              label: Text(isExpired ? 'Sign in' : 'Retry'),
-            ),
-          ],
-        ),
-      ),
+    return KartStateView(
+      icon: isExpired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
+      tone: isExpired ? KartTone.warning : KartTone.neutral,
+      semanticLabel: isExpired
+          ? 'Session expired'
+          : 'Order details unavailable',
+      message: _error!,
+      actionLabel: isExpired ? 'Sign in' : 'Retry',
+      actionIcon: isExpired ? Icons.login_rounded : Icons.refresh_rounded,
+      onAction: isExpired
+          ? () async {
+              await ClerkAuth.of(context, listen: false).signOut();
+              if (!mounted) return;
+              Navigator.of(context).pushAndRemoveUntil(
+                MaterialPageRoute(builder: (_) => const SignInScreen()),
+                (route) => false,
+              );
+            }
+          : _loadOrder,
     );
   }
 
-  Widget _buildHeader() => Container(
-    padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(
-      color: KartColors.surface,
-      borderRadius: BorderRadius.circular(16),
-    ),
+  Widget _buildHeader() => KartCard(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           'Order #${_order.orderReference}',
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
+          style: const TextStyle(
+            fontSize: 19,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.3,
+          ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 4),
         Text(
           _formatDate(_order.createdAt),
           style: const TextStyle(color: KartColors.muted, fontSize: 13),
@@ -300,18 +291,16 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
         );
       }
       if (!mounted) return;
-      final message = result.unavailableNames.isEmpty
-          ? 'Previous items were added to your basket.'
-          : '${result.addedCount} item(s) added. Unavailable: ${result.unavailableNames.join(', ')}.';
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(message)));
-    } on CampusApiException catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(error.message)));
+      if (result.unavailableNames.isEmpty) {
+        KartToast.success(context, 'Previous items were added to your basket.');
+      } else {
+        KartToast.info(
+          context,
+          '${result.addedCount} item(s) added. Unavailable: ${result.unavailableNames.join(', ')}.',
+        );
       }
+    } on CampusApiException catch (error) {
+      if (mounted) KartToast.error(context, error.message);
     } finally {
       if (mounted) setState(() => _reordering = false);
     }
@@ -352,18 +341,17 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
     ],
   );
 
-  Widget _section({required String title, required Widget child}) => Container(
-    padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(
-      color: KartColors.surface,
-      borderRadius: BorderRadius.circular(16),
-    ),
+  Widget _section({required String title, required Widget child}) => KartCard(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           title,
-          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+          style: const TextStyle(
+            fontSize: 14.5,
+            fontWeight: FontWeight.w800,
+            color: KartColors.ink,
+          ),
         ),
         const SizedBox(height: 12),
         child,
@@ -371,38 +359,18 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
     ),
   );
 
-  Widget _line(String label, String value, {bool bold = false}) => Row(
-    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-    children: [
-      Text(label, style: const TextStyle(color: KartColors.muted)),
-      Flexible(
-        child: Text(
-          value,
-          textAlign: TextAlign.end,
-          style: TextStyle(
-            fontWeight: bold ? FontWeight.w900 : FontWeight.w700,
-          ),
-        ),
-      ),
-    ],
-  );
+  Widget _line(String label, String value, {bool bold = false}) =>
+      KartInfoRow(label: label, value: value, bold: bold);
 
-  Widget _statusChip(String status) => Semantics(
-    label: 'Order status: ${_statusLabel(status)}',
-    child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: const Color(0xFFE8F3EF),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(
-        _statusLabel(status),
-        style: const TextStyle(
-          color: Color(0xFF17634A),
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    ),
+  Widget _statusChip(String status) => KartStatusBadge(
+    label: _statusLabel(status),
+    semanticLabel: 'Order status: ${_statusLabel(status)}',
+    tone: switch (status) {
+      'completed' || 'ready' => KartTone.success,
+      'cancelled' => KartTone.danger,
+      'placed' => KartTone.warning,
+      _ => KartTone.info,
+    },
   );
 
   String _statusLabel(String status) => switch (status) {

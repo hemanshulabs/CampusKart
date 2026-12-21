@@ -95,6 +95,9 @@ class _CampusKartAppState extends State<CampusKartApp> {
     return ClerkAuth(
       config: ClerkAuthConfig(
         publishableKey: RuntimeConfig.clerkPublishableKey,
+        // A failed initial token poll prevents this SDK's loading tree from
+        // resolving. Fetch on demand inside the recoverable session gate.
+        sessionTokenPolling: false,
         // Clerk does not install its inherited auth data until initialization
         // completes. Its loading tree must never contain ClerkAuthBuilder.
         loading: MaterialApp(

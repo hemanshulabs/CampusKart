@@ -5,6 +5,7 @@ import '../../core/auth/campus_api_client.dart';
 import '../../core/auth/campus_account.dart';
 import '../../core/auth/clerk_context.dart';
 import '../../core/config/app_theme.dart';
+import '../../core/widgets/kart_ui.dart';
 import '../../core/notifications/push_notifications.dart';
 import '../home/home_screen.dart';
 import '../admin/admin_order_oversight_screen.dart';
@@ -41,8 +42,13 @@ class _AuthenticatedSessionGateState extends State<AuthenticatedSessionGate> {
       if (auth == null) {
         throw StateError('Authentication is not ready. Please retry.');
       }
-      final token = (await auth.sessionToken()).jwt;
-      final account = await _repository.current(token);
+      final token = await auth.sessionToken().timeout(
+        const Duration(seconds: 10),
+      );
+      if (!mounted) return;
+      final account = await _repository
+          .current(token.jwt)
+          .timeout(const Duration(seconds: 10));
       if (!mounted) return;
       if (auth.user?.id != account.clerkUserId || account.status != 'active') {
         throw const CampusApiException(
@@ -149,37 +155,18 @@ class _AuthenticatedSessionGateState extends State<AuthenticatedSessionGate> {
     if (_error != null) {
       return Scaffold(
         backgroundColor: KartColors.surface,
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.cloud_off_rounded,
-                  size: 56,
-                  color: KartColors.muted,
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  _error!,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: KartColors.muted),
-                ),
-                const SizedBox(height: 20),
-                FilledButton(
-                  onPressed: () {
-                    setState(() {
-                      _loading = true;
-                      _error = null;
-                    });
-                    _restoreSession();
-                  },
-                  child: const Text('Retry'),
-                ),
-              ],
-            ),
-          ),
+        body: KartStateView(
+          icon: Icons.cloud_off_rounded,
+          title: 'Could not open workspace',
+          message: _error!,
+          actionLabel: 'Retry',
+          onAction: () {
+            setState(() {
+              _loading = true;
+              _error = null;
+            });
+            _restoreSession();
+          },
         ),
       );
     }

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../core/auth/campus_api_client.dart';
 import '../../core/catalog/catalog_category.dart';
 import '../../core/config/app_theme.dart';
+import '../../core/widgets/kart_ui.dart';
 import '../auth/sign_in_screen.dart';
 import 'data/supplier_workspace_repository.dart';
 import 'domain/supplier_workflow.dart';
@@ -130,11 +131,7 @@ class _SupplierAddProductScreenState extends State<SupplierAddProductScreen> {
         ),
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Product submitted for administrator review.'),
-        ),
-      );
+      KartToast.success(context, 'Product submitted for administrator review.');
       Navigator.pop(context, true);
     } on CampusApiException catch (error) {
       if (mounted) _showError(error.message);
@@ -150,11 +147,7 @@ class _SupplierAddProductScreenState extends State<SupplierAddProductScreen> {
     }
   }
 
-  void _showError(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
-  }
+  void _showError(String message) => KartToast.error(context, message);
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -263,29 +256,10 @@ class _SupplierAddProductScreenState extends State<SupplierAddProductScreen> {
             keyboardType: TextInputType.url,
           ),
           const SizedBox(height: 18),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFFF4E5),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  Icons.info_outline_rounded,
-                  color: Color(0xFF9A6500),
-                  size: 20,
-                ),
-                SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'New products are saved as Pending review. An administrator must approve the listing before staff can buy it.',
-                    style: TextStyle(color: Color(0xFF795000), fontSize: 13),
-                  ),
-                ),
-              ],
-            ),
+          const KartBanner(
+            tone: KartTone.warning,
+            message:
+                'New products are saved as Pending review. An administrator must approve the listing before staff can buy it.',
           ),
           const SizedBox(height: 22),
           SizedBox(

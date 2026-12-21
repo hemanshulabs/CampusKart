@@ -7,6 +7,7 @@ import '../../core/auth/campus_api_client.dart';
 import '../../core/config/app_theme.dart';
 import '../../core/auth/clerk_context.dart';
 import '../../core/orders/campus_order.dart';
+import '../../core/widgets/kart_ui.dart';
 import '../auth/sign_in_screen.dart';
 import 'data/supplier_workspace_repository.dart';
 import 'domain/supplier_workflow.dart';
@@ -50,7 +51,9 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen>
     if (provider != null) return provider();
     final auth = clerkAuthOrNull(context);
     if (auth == null) {
-      throw StateError('Clerk authentication is unavailable in this preview.');
+      throw StateError(
+        'Sign-in is unavailable right now. Please reopen the app.',
+      );
     }
     return (await auth.sessionToken()).jwt;
   }
@@ -130,12 +133,9 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen>
     } catch (error) {
       debugPrint('CampusKart supplier status update failed: $error');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Unable to confirm the status update. Reconnect and refresh assigned orders before trying again.',
-            ),
-          ),
+        KartToast.error(
+          context,
+          'Unable to confirm the status update. Reconnect and refresh assigned orders before trying again.',
         );
       }
     } finally {
@@ -145,11 +145,19 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen>
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: KartColors.surface,
+    backgroundColor: KartColors.canvas,
+    drawer: _buildDrawer(),
     appBar: AppBar(
       automaticallyImplyLeading: false,
+      leading: Builder(
+        builder: (scaffoldContext) => IconButton(
+          tooltip: 'Open menu',
+          icon: const Icon(Icons.menu_rounded),
+          onPressed: () => Scaffold.of(scaffoldContext).openDrawer(),
+        ),
+      ),
+      titleSpacing: 0,
       title: const Text('Supplier orders'),
-      backgroundColor: KartColors.surface,
       actions: [
         IconButton(
           tooltip: 'Products',
@@ -192,25 +200,17 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen>
               ],
             )
           : _orders.isEmpty
-          ? CustomScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
+          ? const CustomScrollView(
+              physics: AlwaysScrollableScrollPhysics(),
               slivers: [
                 SliverFillRemaining(
                   hasScrollBody: false,
-                  child: Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: const [
-                        Icon(
-                          Icons.inbox_rounded,
-                          size: 64,
-                          color: KartColors.muted,
-                          semanticLabel: 'No assigned orders',
-                        ),
-                        SizedBox(height: 16),
-                        Text('No assigned orders yet.'),
-                      ],
-                    ),
+                  child: KartStateView(
+                    icon: Icons.inbox_rounded,
+                    semanticLabel: 'No assigned orders',
+                    title: 'No assigned orders yet.',
+                    message:
+                        'New campus pickup orders assigned to your catalog will appear here.',
                   ),
                 ),
               ],
@@ -219,163 +219,188 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen>
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(16),
               itemCount: _orders.length,
-              separatorBuilder: (context, index) => const SizedBox(height: 12),
+              separatorBuilder: (context, index) => const SizedBox(height: 10),
               itemBuilder: (context, index) => _orderCard(_orders[index]),
             ),
     ),
   );
 
+  Widget _buildDrawer() => KartDrawer(
+    workspaceLabel: 'Supplier workspace',
+    sections: [
+      KartDrawerSection(
+        heading: 'Operations',
+        items: [
+          KartDrawerItem(
+            icon: Icons.receipt_long_rounded,
+            label: 'Assigned orders',
+            selected: true,
+            onTap: () => Navigator.pop(context),
+          ),
+          KartDrawerItem(
+            icon: Icons.inventory_2_outlined,
+            label: 'Your products',
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const SupplierProductListScreen(),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+      KartDrawerSection(
+        heading: 'Account',
+        items: [
+          KartDrawerItem(
+            icon: Icons.storefront_outlined,
+            label: 'Supplier profile',
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const SupplierProfileScreen(),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    ],
+  );
+
   Widget _buildError() {
     final isExpired = _error!.contains('session has expired');
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              isExpired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
-              size: 42,
-              color: KartColors.muted,
-              semanticLabel: isExpired
-                  ? 'Session expired'
-                  : 'Assigned orders unavailable',
-            ),
-            const SizedBox(height: 14),
-            Text(
-              _error!,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: KartColors.muted, height: 1.45),
-            ),
-            const SizedBox(height: 18),
-            FilledButton.tonalIcon(
-              onPressed: isExpired
-                  ? () async {
-                      await ClerkAuth.of(context, listen: false).signOut();
-                      if (!mounted) return;
-                      Navigator.of(context).pushAndRemoveUntil(
-                        MaterialPageRoute(builder: (_) => const SignInScreen()),
-                        (route) => false,
-                      );
-                    }
-                  : _loadOrders,
-              icon: Icon(
-                isExpired ? Icons.login_rounded : Icons.refresh_rounded,
-              ),
-              label: Text(isExpired ? 'Sign in' : 'Retry'),
-            ),
-          ],
-        ),
-      ),
+    return KartStateView(
+      icon: isExpired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
+      tone: isExpired ? KartTone.warning : KartTone.neutral,
+      semanticLabel: isExpired
+          ? 'Session expired'
+          : 'Assigned orders unavailable',
+      message: _error!,
+      actionLabel: isExpired ? 'Sign in' : 'Retry',
+      actionIcon: isExpired ? Icons.login_rounded : Icons.refresh_rounded,
+      onAction: isExpired
+          ? () async {
+              await ClerkAuth.of(context, listen: false).signOut();
+              if (!mounted) return;
+              Navigator.of(context).pushAndRemoveUntil(
+                MaterialPageRoute(builder: (_) => const SignInScreen()),
+                (route) => false,
+              );
+            }
+          : _loadOrders,
     );
   }
 
   Widget _orderCard(CampusOrder order) {
     final next = nextSupplierOrderStatus(order.status);
-    return Material(
-      color: KartColors.canvas,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () async {
-          await Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => SupplierOrderDetailsScreen(orderId: order.id),
-            ),
-          );
-          if (mounted) _loadOrders();
-        },
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return KartCard(
+      padding: const EdgeInsets.all(16),
+      onTap: () async {
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => SupplierOrderDetailsScreen(orderId: order.id),
+          ),
+        );
+        if (mounted) _loadOrders();
+      },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      order.orderReference,
-                      style: const TextStyle(fontWeight: FontWeight.w800),
-                    ),
-                  ),
-                  _statusChip(order.status),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Pickup: ${order.pickupLocation} • ${order.pickupSchedule}',
-                style: const TextStyle(color: KartColors.muted, fontSize: 13),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Total: ${order.formattedTotal}',
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 13,
-                ),
-              ),
-              for (final part in order.portions) ...[
-                Text(part.items),
-                if (part.reason != null) Text(part.reason!),
-              ],
-              if (order.status == 'placed')
-                TextButton(
-                  onPressed: _advancingOrderId == null
-                      ? () => _advance(order, reject: true)
-                      : null,
-                  child: const Text('Reject order'),
-                ),
-              if (next != null) ...[
-                const SizedBox(height: 10),
-                SizedBox(
-                  width: double.infinity,
-                  height: 40,
-                  child: FilledButton(
-                    onPressed: _advancingOrderId != null
-                        ? null
-                        : () => _advance(order),
-                    child: _advancingOrderId == order.id
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                              semanticsLabel: 'Advancing order status',
-                            ),
-                          )
-                        : Text(
-                            supplierAction(next, next),
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
+              Expanded(
+                child: Text(
+                  order.orderReference,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15.5,
+                    letterSpacing: -0.2,
                   ),
                 ),
-              ],
+              ),
+              _statusChip(order.status),
             ],
           ),
-        ),
+          const SizedBox(height: 6),
+          Text(
+            'Pickup: ${order.pickupLocation} • ${order.pickupSchedule}',
+            style: const TextStyle(color: KartColors.muted, fontSize: 13),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Total: ${order.formattedTotal}',
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+          ),
+          for (final part in order.portions) ...[
+            const SizedBox(height: 4),
+            Text(
+              part.items,
+              style: const TextStyle(fontSize: 12.5, color: KartColors.inkSoft),
+            ),
+            if (part.reason != null)
+              Text(
+                part.reason!,
+                style: const TextStyle(fontSize: 12, color: KartColors.muted),
+              ),
+          ],
+          if (order.status == 'placed')
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: _advancingOrderId == null
+                    ? () => _advance(order, reject: true)
+                    : null,
+                style: TextButton.styleFrom(
+                  foregroundColor: KartColors.danger,
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                ),
+                child: const Text('Reject order'),
+              ),
+            ),
+          if (next != null) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              height: 42,
+              child: FilledButton(
+                onPressed: _advancingOrderId != null
+                    ? null
+                    : () => _advance(order),
+                child: _advancingOrderId == order.id
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                          semanticsLabel: 'Advancing order status',
+                        ),
+                      )
+                    : Text(supplierAction(next, next)),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
 
-  Widget _statusChip(String status) => Semantics(
-    label: 'Order status: ${_label(status)}',
-    child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: const Color(0xFF17634A).withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(
-        _label(status),
-        style: const TextStyle(
-          color: Color(0xFF17634A),
-          fontWeight: FontWeight.w700,
-          fontSize: 12,
-        ),
-      ),
-    ),
+  Widget _statusChip(String status) => KartStatusBadge(
+    label: _label(status),
+    semanticLabel: 'Order status: ${_label(status)}',
+    tone: switch (status) {
+      'ready' || 'completed' => KartTone.success,
+      'cancelled' || 'rejected' => KartTone.danger,
+      'placed' => KartTone.warning,
+      _ => KartTone.info,
+    },
   );
   String _label(String status) => status[0].toUpperCase() + status.substring(1);
 }

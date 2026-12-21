@@ -82,7 +82,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         find.text(
-          'Firebase still needs setup. Your in-app order inbox remains available.',
+          'Push notifications still need setup. Your in-app order inbox remains available.',
         ),
         findsOneWidget,
       );

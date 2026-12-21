@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/auth/campus_api_client.dart';
 import '../../core/config/app_theme.dart';
 import '../../core/orders/campus_order.dart';
+import '../../core/widgets/kart_ui.dart';
 import '../auth/sign_in_screen.dart';
 import 'data/supplier_workspace_repository.dart';
 import 'domain/supplier_workflow.dart';
@@ -269,12 +270,8 @@ class _SupplierOrderDetailsScreenState
     );
   }
 
-  Widget _summaryCard(CampusOrder order) => Container(
-    padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(
-      color: KartColors.ink,
-      borderRadius: BorderRadius.circular(16),
-    ),
+  Widget _summaryCard(CampusOrder order) => KartCard(
+    padding: const EdgeInsets.all(18),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -284,53 +281,51 @@ class _SupplierOrderDetailsScreenState
               child: Text(
                 order.orderReference,
                 style: const TextStyle(
-                  color: Colors.white,
+                  color: KartColors.ink,
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
+                  letterSpacing: -0.3,
                 ),
               ),
             ),
             _statusChip(order.status),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         Text(
           'Placed ${_formatDate(order.createdAt)}',
-          style: const TextStyle(color: Colors.white70, fontSize: 13),
+          style: const TextStyle(color: KartColors.muted, fontSize: 13),
         ),
         const SizedBox(height: 4),
         Text(
           order.formattedTotal,
           style: const TextStyle(
-            color: Colors.white,
-            fontSize: 20,
+            color: KartColors.ink,
+            fontSize: 22,
             fontWeight: FontWeight.w800,
+            letterSpacing: -0.4,
           ),
         ),
       ],
     ),
   );
 
-  Widget _itemCard(CampusOrderItem item) => Container(
+  Widget _itemCard(CampusOrderItem item) => KartCard(
     margin: const EdgeInsets.only(bottom: 8),
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-    decoration: BoxDecoration(
-      color: KartColors.canvas,
-      borderRadius: BorderRadius.circular(12),
-    ),
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
     child: Row(
       children: [
         Container(
-          width: 38,
-          height: 38,
+          width: 40,
+          height: 40,
           decoration: BoxDecoration(
-            color: KartColors.surface,
-            borderRadius: BorderRadius.circular(8),
+            color: KartColors.subtle,
+            borderRadius: BorderRadius.circular(KartRadii.sm),
           ),
           child: Icon(
             Icons.inventory_2_outlined,
-            size: 20,
-            color: KartColors.primary,
+            size: 19,
+            color: KartColors.inkSoft,
             semanticLabel: 'Product item: ${item.productName}',
           ),
         ),
@@ -349,29 +344,27 @@ class _SupplierOrderDetailsScreenState
               const SizedBox(height: 2),
               Text(
                 '${item.quantity} ${item.unit}',
-                style: const TextStyle(color: KartColors.muted, fontSize: 12),
+                style: const TextStyle(color: KartColors.muted, fontSize: 12.5),
               ),
             ],
           ),
         ),
         Text(
           item.formattedLineTotal,
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
         ),
       ],
     ),
   );
 
-  Widget _pickupCard(CampusOrder order) => Container(
+  Widget _pickupCard(CampusOrder order) => KartCard(
+    color: KartColors.warningSoft,
+    borderColor: KartColors.warning.withValues(alpha: 0.16),
     padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(
-      color: const Color(0xFFFFF3E9),
-      borderRadius: BorderRadius.circular(16),
-    ),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Icon(Icons.schedule_rounded, color: KartColors.primary),
+        const Icon(Icons.schedule_rounded, color: KartColors.warning, size: 20),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
@@ -379,13 +372,20 @@ class _SupplierOrderDetailsScreenState
             children: [
               const Text(
                 'Pickup handoff',
-                style: TextStyle(fontWeight: FontWeight.w800),
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  color: KartColors.ink,
+                ),
               ),
               const SizedBox(height: 4),
-              Text(order.pickupLocation),
+              Text(
+                order.pickupLocation,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 2),
               Text(
                 order.pickupSchedule,
-                style: const TextStyle(color: KartColors.muted),
+                style: const TextStyle(color: KartColors.muted, fontSize: 13),
               ),
             ],
           ),
@@ -396,26 +396,22 @@ class _SupplierOrderDetailsScreenState
 
   Widget _sectionTitle(String title) => Text(
     title,
-    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+    style: const TextStyle(
+      fontSize: 16,
+      fontWeight: FontWeight.w800,
+      letterSpacing: -0.25,
+    ),
   );
 
-  Widget _statusChip(String status) => Semantics(
-    label: 'Order status: ${_label(status)}',
-    child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(
-        _label(status),
-        style: const TextStyle(
-          color: KartColors.ink,
-          fontSize: 12,
-          fontWeight: FontWeight.w800,
-        ),
-      ),
-    ),
+  Widget _statusChip(String status) => KartStatusBadge(
+    label: _label(status),
+    semanticLabel: 'Order status: ${_label(status)}',
+    tone: switch (status) {
+      'ready' || 'completed' => KartTone.success,
+      'cancelled' || 'rejected' => KartTone.danger,
+      'placed' => KartTone.warning,
+      _ => KartTone.info,
+    },
   );
 
   String _label(String status) => status.isEmpty

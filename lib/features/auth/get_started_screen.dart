@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../core/config/app_theme.dart';
+import '../../core/widgets/kart_ui.dart';
 import 'admin_sign_in_screen.dart';
+import 'registration_screen.dart';
 import 'sign_in_screen.dart';
 import 'supplier_access_screen.dart';
-import 'registration_screen.dart';
 
 class GetStartedScreen extends StatelessWidget {
   const GetStartedScreen({super.key});
@@ -28,12 +29,12 @@ class GetStartedScreen extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 24,
-                  vertical: 24,
+                  vertical: 28,
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 8),
                     Row(
                       children: [
                         Container(
@@ -54,7 +55,7 @@ class GetStartedScreen extends StatelessWidget {
                         const Text(
                           'CampusKart',
                           style: TextStyle(
-                            fontSize: 24,
+                            fontSize: 23,
                             fontWeight: FontWeight.w800,
                             letterSpacing: -0.5,
                             color: KartColors.ink,
@@ -62,40 +63,48 @@ class GetStartedScreen extends StatelessWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 48),
+                    const SizedBox(height: 52),
                     const Text(
                       'Your campus shop,\nready when you are.',
                       style: TextStyle(
                         color: KartColors.ink,
-                        fontSize: 32,
+                        fontSize: 33,
                         height: 1.1,
                         fontWeight: FontWeight.w800,
-                        letterSpacing: -1,
+                        letterSpacing: -1.0,
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                     const Text(
                       'A private shopping space for the K. K. Wagh College community.',
                       style: TextStyle(
                         color: KartColors.muted,
                         fontSize: 16,
-                        height: 1.4,
+                        height: 1.45,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
                     const Spacer(),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 32),
                     SizedBox(
                       height: 52,
                       child: FilledButton(
                         onPressed: () => _showWorkspaceSheet(context),
+                        style: FilledButton.styleFrom(
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
                         child: const Text(
                           'Get started',
-                          style: TextStyle(fontWeight: FontWeight.w800),
+                          style: TextStyle(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 20),
                     const Text(
                       'Private access • Staff and approved suppliers',
                       textAlign: TextAlign.center,
@@ -121,50 +130,31 @@ class GetStartedScreen extends StatelessWidget {
       showDragHandle: true,
       builder: (sheetContext) => SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 22),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Text(
                 'Choose how to sign in',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 6),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: KartColors.canvas,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Row(
-                  children: [
-                    Icon(
-                      Icons.info_outline_rounded,
-                      size: 20,
-                      color: KartColors.muted,
-                    ),
-                    SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'This choice does not grant access. Your approved server role decides your workspace.',
-                        style: TextStyle(
-                          fontSize: 12,
-                          height: 1.4,
-                          fontWeight: FontWeight.w500,
-                          color: KartColors.muted,
-                        ),
-                      ),
-                    ),
-                  ],
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.35,
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 8),
+              const KartBanner(
+                message:
+                    'Your workspace opens automatically based on your approved account role.',
+                tone: KartTone.neutral,
+              ),
+              const SizedBox(height: 20),
               FilledButton.icon(
                 onPressed: () {
                   Navigator.pop(sheetContext);
                   _navigateTo(context, const SignInScreen());
                 },
-                icon: const Icon(Icons.badge_rounded),
+                icon: const Icon(Icons.badge_rounded, size: 19),
                 label: const Text('Continue to sign in'),
               ),
               const SizedBox(height: 10),
@@ -173,7 +163,7 @@ class GetStartedScreen extends StatelessWidget {
                   Navigator.pop(sheetContext);
                   _navigateTo(context, const SupplierAccessScreen());
                 },
-                icon: const Icon(Icons.storefront_rounded),
+                icon: const Icon(Icons.storefront_rounded, size: 19),
                 label: const Text('Continue as supplier'),
               ),
               const SizedBox(height: 10),
@@ -182,9 +172,10 @@ class GetStartedScreen extends StatelessWidget {
                   Navigator.pop(sheetContext);
                   _navigateTo(context, const AdminSignInScreen());
                 },
-                icon: const Icon(Icons.admin_panel_settings_outlined),
+                icon: const Icon(Icons.admin_panel_settings_outlined, size: 19),
                 label: const Text('Continue as administrator'),
               ),
+              const SizedBox(height: 6),
               TextButton(
                 onPressed: () {
                   Navigator.pop(sheetContext);

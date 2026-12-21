@@ -4,6 +4,7 @@ import '../../core/auth/campus_account.dart';
 import '../../core/auth/campus_api_client.dart';
 import '../../core/config/app_theme.dart';
 import '../../core/notifications/push_notifications.dart';
+import '../../core/widgets/kart_ui.dart';
 import '../auth/data/campus_account_repository.dart';
 import '../auth/sign_in_screen.dart';
 import '../orders/help_support_screen.dart';
@@ -96,9 +97,7 @@ class _StaffProfileScreenState extends State<StaffProfileScreen> {
       );
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Unable to sign out. Please retry.')),
-        );
+        KartToast.error(context, 'Unable to sign out. Please retry.');
       }
     } finally {
       if (mounted) setState(() => _signingOut = false);
@@ -108,145 +107,170 @@ class _StaffProfileScreenState extends State<StaffProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: KartColors.surface,
-      appBar: AppBar(
-        title: const Text(
-          'My Profile',
-          style: TextStyle(
-            fontWeight: FontWeight.w800,
-            fontSize: 20,
-            letterSpacing: -0.5,
-          ),
-        ),
-      ),
+      backgroundColor: KartColors.canvas,
+      appBar: AppBar(title: const Text('My Profile')),
       body: RefreshIndicator(
         onRefresh: _loadAccount,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(16),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const CircleAvatar(
-                radius: 40,
-                backgroundColor: KartColors.canvas,
-                child: Icon(
-                  Icons.person_rounded,
-                  size: 40,
-                  color: KartColors.muted,
-                ),
-              ),
-              const SizedBox(height: 12),
-              if (_loading)
-                const CircularProgressIndicator(
-                  semanticsLabel: 'Loading staff account',
-                )
-              else if (_error != null)
-                Column(
-                  children: [
-                    Text(_error!, textAlign: TextAlign.center),
-                    FilledButton.tonalIcon(
-                      onPressed: _signingOut
-                          ? null
-                          : _expired
-                          ? _signOut
-                          : _loadAccount,
-                      icon: Icon(
-                        _expired ? Icons.login : Icons.refresh_rounded,
-                      ),
-                      label: Text(_expired ? 'Sign in' : 'Retry'),
-                    ),
-                  ],
-                )
-              else if (_account case final account?) ...[
-                Builder(
-                  builder: (context) {
-                    // A supplied token reader is used by provider-free tests.
-                    // Role and access status always come from the API account.
-                    final user = widget.sessionToken == null
-                        ? ClerkAuth.of(context).user
-                        : null;
-                    final primaryEmail =
-                        user?.emailAddresses?.isNotEmpty == true
-                        ? user!.emailAddresses!.first.emailAddress
-                        : null;
-                    final clerkName =
-                        '${user?.firstName ?? ''} ${user?.lastName ?? ''}'
-                            .trim();
-                    final serverName = account.displayName?.trim() ?? '';
-                    final displayName = serverName.isNotEmpty
-                        ? serverName
-                        : clerkName.isNotEmpty
-                        ? clerkName
-                        : 'Staff member';
+              Builder(
+                builder: (context) {
+                  // Role and access status always come from the account.
+                  final user = widget.sessionToken == null
+                      ? ClerkAuth.of(context).user
+                      : null;
+                  final primaryEmail = user?.emailAddresses?.isNotEmpty == true
+                      ? user!.emailAddresses!.first.emailAddress
+                      : null;
+                  final clerkName =
+                      '${user?.firstName ?? ''} ${user?.lastName ?? ''}'.trim();
+                  final serverName = _account?.displayName?.trim() ?? '';
+                  final displayName = serverName.isNotEmpty
+                      ? serverName
+                      : clerkName.isNotEmpty
+                      ? clerkName
+                      : 'Staff member';
+                  final initials = _initialsFor(displayName);
 
-                    return Column(
+                  return KartCard(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
                       children: [
-                        Semantics(
-                          label: 'Account name: $displayName',
-                          child: Text(
-                            displayName,
-                            style: const TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w800,
+                        Container(
+                          width: 68,
+                          height: 68,
+                          alignment: Alignment.center,
+                          decoration: const BoxDecoration(
+                            color: KartColors.primarySoft,
+                            shape: BoxShape.circle,
+                          ),
+                          child: _account == null
+                              ? const Icon(
+                                  Icons.person_rounded,
+                                  size: 32,
+                                  color: KartColors.primary,
+                                )
+                              : Text(
+                                  initials,
+                                  style: const TextStyle(
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.w800,
+                                    color: KartColors.primary,
+                                    letterSpacing: -0.5,
+                                  ),
+                                ),
+                        ),
+                        const SizedBox(height: 12),
+                        if (_loading)
+                          const CircularProgressIndicator(
+                            semanticsLabel: 'Loading staff account',
+                          )
+                        else if (_error != null)
+                          Column(
+                            children: [
+                              Text(
+                                _error!,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  color: KartColors.muted,
+                                  height: 1.4,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              FilledButton.tonalIcon(
+                                onPressed: _signingOut
+                                    ? null
+                                    : _expired
+                                    ? _signOut
+                                    : _loadAccount,
+                                icon: Icon(
+                                  _expired
+                                      ? Icons.login_rounded
+                                      : Icons.refresh_rounded,
+                                ),
+                                label: Text(_expired ? 'Sign in' : 'Retry'),
+                              ),
+                            ],
+                          )
+                        else if (_account case final account?) ...[
+                          Semantics(
+                            label: 'Account name: $displayName',
+                            child: Text(
+                              displayName,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.35,
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 2),
-                        Semantics(
-                          label: primaryEmail != null
-                              ? 'Account email: $primaryEmail'
-                              : 'Account details managed by college',
-                          child: Text(
-                            primaryEmail ??
-                                'Account details are managed by the college',
-                            style: const TextStyle(
-                              fontSize: 14,
-                              color: KartColors.muted,
+                          const SizedBox(height: 3),
+                          Semantics(
+                            label: primaryEmail != null
+                                ? 'Account email: $primaryEmail'
+                                : 'Account details managed by college',
+                            child: Text(
+                              primaryEmail ??
+                                  'Account details are managed by the college',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                color: KartColors.muted,
+                              ),
                             ),
                           ),
-                        ),
+                          const SizedBox(height: 12),
+                          KartStatusBadge(
+                            label:
+                                account.role == CampusRole.staff &&
+                                    account.status == 'active'
+                                ? 'Approved Staff'
+                                : 'Access needs review',
+                            semanticLabel:
+                                'Access status: ${account.role == CampusRole.staff && account.status == 'active' ? 'Approved Staff' : 'Access needs review'}',
+                            tone:
+                                account.role == CampusRole.staff &&
+                                    account.status == 'active'
+                                ? KartTone.success
+                                : KartTone.warning,
+                            icon:
+                                account.role == CampusRole.staff &&
+                                    account.status == 'active'
+                                ? Icons.verified_user_outlined
+                                : Icons.info_outline_rounded,
+                          ),
+                        ],
                       ],
-                    );
-                  },
-                ),
-                const SizedBox(height: 12),
-                Semantics(
-                  label:
-                      'Access status: ${account.role == CampusRole.staff && account.status == 'active' ? 'Approved Staff' : 'Access needs review'}',
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
                     ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE8F3EF),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      account.role == CampusRole.staff &&
-                              account.status == 'active'
-                          ? 'Approved Staff'
-                          : 'Access needs review',
-                      style: const TextStyle(
-                        color: Color(0xFF17634A),
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 18),
+              const Padding(
+                padding: EdgeInsets.only(left: 4, bottom: 8),
+                child: Text(
+                  'ACCOUNT & SUPPORT',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.7,
+                    color: KartColors.muted,
                   ),
                 ),
-              ],
-              const SizedBox(height: 32),
-              Container(
-                decoration: BoxDecoration(
-                  border: Border.all(color: KartColors.line),
-                  borderRadius: BorderRadius.circular(12),
-                ),
+              ),
+              KartCard(
+                padding: EdgeInsets.zero,
                 child: Column(
                   children: [
                     _buildSettingsRow(
                       Icons.notifications_none_rounded,
                       'Notification Preferences',
+                      'Manage order updates and alerts',
                       () {
                         Navigator.push(
                           context,
@@ -256,10 +280,11 @@ class _StaffProfileScreenState extends State<StaffProfileScreen> {
                         );
                       },
                     ),
-                    const Divider(color: KartColors.line, height: 1),
+                    const Divider(indent: 64),
                     _buildSettingsRow(
                       Icons.help_outline_rounded,
                       'Help & Support',
+                      'Report an issue with an order',
                       () {
                         Navigator.push(
                           context,
@@ -269,35 +294,35 @@ class _StaffProfileScreenState extends State<StaffProfileScreen> {
                         );
                       },
                     ),
-                    const Divider(color: KartColors.line, height: 1),
+                    const Divider(indent: 64),
                     _buildSettingsRow(
                       Icons.description_outlined,
                       'Terms & Privacy',
-                      () {},
+                      'Campus shopping guidelines',
+                      () {
+                        KartToast.info(
+                          context,
+                          'Campus shopping terms are managed by K. K. Wagh College.',
+                        );
+                      },
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 32),
+              const SizedBox(height: 20),
               SizedBox(
-                width: double.infinity,
                 height: 48,
-                child: OutlinedButton(
+                child: OutlinedButton.icon(
                   onPressed: _signingOut ? null : _signOut,
                   style: OutlinedButton.styleFrom(
                     foregroundColor: KartColors.primary,
                     side: const BorderSide(
                       color: KartColors.primary,
-                      width: 1.5,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                      width: 1.2,
                     ),
                   ),
-                  child: const Text(
-                    'Sign Out',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-                  ),
+                  icon: const Icon(Icons.logout_rounded, size: 18),
+                  label: const Text('Sign Out'),
                 ),
               ),
             ],
@@ -307,24 +332,46 @@ class _StaffProfileScreenState extends State<StaffProfileScreen> {
     );
   }
 
-  Widget _buildSettingsRow(IconData icon, String title, VoidCallback onTap) {
+  String _initialsFor(String name) {
+    final parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return 'SM';
+    if (parts.length == 1) return parts.first[0].toUpperCase();
+    return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
+  }
+
+  Widget _buildSettingsRow(
+    IconData icon,
+    String title,
+    String subtitle,
+    VoidCallback onTap,
+  ) {
     return ListTile(
-      contentPadding: EdgeInsets.zero,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       leading: Container(
-        padding: const EdgeInsets.all(10),
-        decoration: const BoxDecoration(
-          color: KartColors.canvas,
-          shape: BoxShape.circle,
+        width: 38,
+        height: 38,
+        decoration: BoxDecoration(
+          color: KartColors.subtle,
+          borderRadius: BorderRadius.circular(KartRadii.sm),
         ),
-        child: Icon(icon, color: KartColors.ink),
+        child: Icon(icon, color: KartColors.ink, size: 20),
       ),
       title: Text(
         title,
-        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
+      ),
+      subtitle: Text(
+        subtitle,
+        style: const TextStyle(fontSize: 12, color: KartColors.muted),
       ),
       trailing: const Icon(
-        Icons.keyboard_arrow_right_rounded,
+        Icons.chevron_right_rounded,
         color: KartColors.muted,
+        size: 20,
       ),
       onTap: _account == null || _signingOut ? null : onTap,
     );

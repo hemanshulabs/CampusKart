@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/auth/campus_api_client.dart';
 import '../../core/config/app_theme.dart';
+import '../../core/widgets/kart_ui.dart';
 import '../auth/admin_sign_in_screen.dart';
 import '../orders/domain/campus_support_request.dart';
 import 'data/admin_support_repository.dart';
@@ -67,9 +68,7 @@ class _AdminSupportScreenState extends State<AdminSupportScreen> {
       );
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not sign out. Please retry.')),
-        );
+        KartToast.error(context, 'Could not sign out. Please retry.');
       }
     }
   }
@@ -94,14 +93,12 @@ class _AdminSupportScreenState extends State<AdminSupportScreen> {
         updated,
       ],
     );
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text('${updated.reference} resolved.')));
+    KartToast.success(context, '${updated.reference} resolved.');
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: KartColors.surface,
+    backgroundColor: KartColors.canvas,
     appBar: AppBar(
       title: const Text('Support requests'),
       actions: [
@@ -124,56 +121,108 @@ class _AdminSupportScreenState extends State<AdminSupportScreen> {
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(16),
               children: [
-                if (_error != null) ...[
-                  Text(_error!, textAlign: TextAlign.center),
-                  const SizedBox(height: 12),
-                  Center(
-                    child: FilledButton.tonal(
-                      onPressed: _expired ? _signIn : _load,
-                      child: Text(_expired ? 'Sign in' : 'Retry'),
-                    ),
-                  ),
-                ] else if (_requests.isEmpty)
-                  const Center(child: Text('No support requests yet.'))
+                const KartHeroCard(
+                  eyebrow: 'Staff support',
+                  title: 'Support queue',
+                  subtitle:
+                      'Review order issues raised by staff and record a clear resolution.',
+                  icon: Icons.support_agent_rounded,
+                ),
+                const SizedBox(height: 12),
+                if (_error != null)
+                  KartStateView(
+                    icon: _expired
+                        ? Icons.lock_clock_outlined
+                        : Icons.cloud_off_rounded,
+                    tone: _expired ? KartTone.warning : KartTone.neutral,
+                    message: _error!,
+                    actionLabel: _expired ? 'Sign in' : 'Retry',
+                    actionIcon: _expired
+                        ? Icons.login_rounded
+                        : Icons.refresh_rounded,
+                    onAction: _expired ? _signIn : _load,
+                  )
+                else if (_requests.isEmpty)
+                  const KartStateView(
+                    icon: Icons.inbox_outlined,
+                    title: 'No support requests yet.',
+                    message:
+                        'New order-linked issues submitted by staff will appear here.',
+                  )
                 else
                   for (final request in _requests)
-                    Card(
-                      color: KartColors.canvas,
-                      child: ExpansionTile(
-                        key: ValueKey(request.reference),
-                        title: Text(
-                          request.reference,
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                        subtitle: Text(
-                          'Order #${request.orderReference}\n${request.status == "open" ? "Open" : "Resolved"}',
-                        ),
-                        expandedCrossAxisAlignment: CrossAxisAlignment.start,
-                        childrenPadding: const EdgeInsets.fromLTRB(
-                          16,
-                          0,
-                          16,
-                          16,
-                        ),
-                        children: [
-                          Text(
-                            request.issueType
-                                .replaceAll('_', ' ')
-                                .toUpperCase(),
-                            style: Theme.of(context).textTheme.labelMedium,
-                          ),
-                          const SizedBox(height: 6),
-                          Text(request.message),
-                          const SizedBox(height: 12),
-                          if (request.resolution case final note?)
-                            Text('Resolution: $note'),
-                          if (request.status == 'open')
-                            FilledButton.icon(
-                              onPressed: () => _resolve(request),
-                              icon: const Icon(Icons.check_rounded),
-                              label: const Text('Resolve request'),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Card(
+                        clipBehavior: Clip.antiAlias,
+                        child: ExpansionTile(
+                          key: ValueKey(request.reference),
+                          shape: const Border(),
+                          collapsedShape: const Border(),
+                          title: Text(
+                            request.reference,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 15,
                             ),
-                        ],
+                          ),
+                          subtitle: Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text(
+                              'Order #${request.orderReference}\n${request.status == "open" ? "Open" : "Resolved"}',
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                color: KartColors.muted,
+                              ),
+                            ),
+                          ),
+                          expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                          childrenPadding: const EdgeInsets.fromLTRB(
+                            16,
+                            0,
+                            16,
+                            16,
+                          ),
+                          children: [
+                            KartStatusBadge(
+                              label: request.issueType
+                                  .replaceAll('_', ' ')
+                                  .toUpperCase(),
+                              tone: request.status == 'open'
+                                  ? KartTone.warning
+                                  : KartTone.success,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              request.message,
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                height: 1.45,
+                              ),
+                            ),
+                            if (request.resolution case final note?) ...[
+                              const SizedBox(height: 12),
+                              KartBanner(
+                                tone: KartTone.success,
+                                message: 'Resolution: $note',
+                              ),
+                            ],
+                            if (request.status == 'open') ...[
+                              const SizedBox(height: 12),
+                              SizedBox(
+                                height: 42,
+                                child: FilledButton.icon(
+                                  onPressed: () => _resolve(request),
+                                  icon: const Icon(
+                                    Icons.check_rounded,
+                                    size: 18,
+                                  ),
+                                  label: const Text('Resolve request'),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
                       ),
                     ),
               ],

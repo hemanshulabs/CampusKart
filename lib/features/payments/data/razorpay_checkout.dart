@@ -28,7 +28,7 @@ class RazorpayCheckout {
     if (!RegExp(r'^rzp_test_[A-Za-z0-9]+$').hasMatch(checkout.keyId) ||
         !RegExp(r'^order_[A-Za-z0-9]+$').hasMatch(checkout.providerOrderId) ||
         checkout.amountMinor < 100) {
-      throw StateError('Invalid Razorpay test checkout.');
+      throw StateError('Invalid online test checkout.');
     }
     if (_pending != null) throw StateError('Checkout is already open.');
     final pending = _pending = Completer<PaymentReceipt>();

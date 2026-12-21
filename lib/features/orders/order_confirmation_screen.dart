@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../core/config/app_theme.dart';
 import '../../core/orders/campus_order.dart';
-import 'order_tracking_screen.dart';
+import '../../core/widgets/kart_ui.dart';
 import '../payments/order_payment_screen.dart';
+import 'order_tracking_screen.dart';
 
 class OrderConfirmationScreen extends StatelessWidget {
   const OrderConfirmationScreen({super.key, required this.order});
@@ -17,75 +18,84 @@ class OrderConfirmationScreen extends StatelessWidget {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Container(
-                  height: 80,
-                  width: 80,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFE8F3EF),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.check_circle_rounded,
-                    color: Color(0xFF17634A),
-                    size: 48,
+                Center(
+                  child: Container(
+                    height: 76,
+                    width: 76,
+                    decoration: const BoxDecoration(
+                      color: KartColors.successSoft,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.check_rounded,
+                      color: KartColors.success,
+                      size: 40,
+                      semanticLabel: 'Order confirmed',
+                    ),
                   ),
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 20),
                 const Text(
                   'Order Placed!',
-                  style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.6,
+                  ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
                 Text(
                   'Order #${order.orderReference}',
+                  textAlign: TextAlign.center,
                   style: const TextStyle(
-                    fontSize: 16,
+                    fontSize: 15,
                     fontWeight: FontWeight.w700,
                     color: KartColors.muted,
                   ),
                 ),
-                const SizedBox(height: 32),
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: KartColors.canvas,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
+                const SizedBox(height: 28),
+                KartCard(
+                  color: KartColors.canvas,
+                  padding: const EdgeInsets.all(16),
                   child: Column(
                     children: [
                       _buildInfoRow(
-                        Icons.storefront_rounded,
+                        Icons.storefront_outlined,
+                        'Pickup point',
                         order.pickupLocation,
                       ),
                       const Padding(
                         padding: EdgeInsets.symmetric(vertical: 12),
-                        child: Divider(height: 1, color: KartColors.line),
+                        child: Divider(),
                       ),
                       _buildInfoRow(
                         Icons.schedule_rounded,
+                        'Pickup window',
                         order.pickupDate == null
                             ? 'Pickup between ${order.pickupWindow}'
                             : 'Pickup: ${order.pickupSchedule}',
                       ),
                       const Padding(
                         padding: EdgeInsets.symmetric(vertical: 12),
-                        child: Divider(height: 1, color: KartColors.line),
+                        child: Divider(),
                       ),
                       _buildInfoRow(
-                        Icons.payments_rounded,
-                        'Order total: ${order.formattedTotal}',
+                        Icons.payments_outlined,
+                        'Order total',
+                        order.formattedTotal,
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 32),
+                const SizedBox(height: 28),
                 SizedBox(
-                  width: double.infinity,
-                  height: 52,
+                  height: 50,
                   child: FilledButton(
                     onPressed: () => Navigator.pushReplacement(
                       context,
@@ -93,41 +103,29 @@ class OrderConfirmationScreen extends StatelessWidget {
                         builder: (_) => OrderTrackingScreen(order: order),
                       ),
                     ),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: KartColors.primary,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(28),
-                      ),
-                    ),
-                    child: const Text(
-                      'Track Order',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+                    child: const Text('Track Order'),
                   ),
                 ),
-                const SizedBox(height: 16),
-                OutlinedButton.icon(
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => OrderPaymentScreen(order: order),
+                const SizedBox(height: 10),
+                SizedBox(
+                  height: 48,
+                  child: OutlinedButton.icon(
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => OrderPaymentScreen(order: order),
+                      ),
                     ),
+                    icon: const Icon(Icons.payments_outlined, size: 18),
+                    label: const Text('Payment options'),
                   ),
-                  icon: const Icon(Icons.payments_outlined),
-                  label: const Text('Payment options'),
                 ),
+                const SizedBox(height: 4),
                 TextButton(
                   onPressed: () => Navigator.pop(context),
                   child: const Text(
                     'Return to Home',
-                    style: TextStyle(
-                      color: KartColors.ink,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style: TextStyle(color: KartColors.ink),
                   ),
                 ),
               ],
@@ -138,18 +136,41 @@ class OrderConfirmationScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildInfoRow(IconData icon, String text) => Row(
+  Widget _buildInfoRow(IconData icon, String label, String value) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Icon(icon, color: KartColors.ink, size: 20),
-      const SizedBox(width: 16),
+      Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          color: KartColors.surface,
+          borderRadius: BorderRadius.circular(KartRadii.sm),
+        ),
+        child: Icon(icon, color: KartColors.ink, size: 18),
+      ),
+      const SizedBox(width: 12),
       Expanded(
-        child: Text(
-          text,
-          style: const TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
-            color: KartColors.ink,
-          ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 12,
+                color: KartColors.muted,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              value,
+              style: const TextStyle(
+                fontSize: 14.5,
+                fontWeight: FontWeight.w700,
+                color: KartColors.ink,
+              ),
+            ),
+          ],
         ),
       ),
     ],

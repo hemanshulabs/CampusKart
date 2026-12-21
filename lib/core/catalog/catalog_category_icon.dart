@@ -27,12 +27,13 @@ IconData catalogCategoryIcon(String categoryName) {
 Widget catalogCategoryIconView(
   String categoryName, {
   double size = 24,
+  Color? color,
   String? semanticLabel,
 }) {
   return Icon(
     catalogCategoryIcon(categoryName),
     size: size,
-    color: KartColors.primary,
+    color: color ?? KartColors.primary,
     semanticLabel: semanticLabel ?? '$categoryName category',
   );
 }

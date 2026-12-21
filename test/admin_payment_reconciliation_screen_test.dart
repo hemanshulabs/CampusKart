@@ -114,7 +114,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       find.text(
-        'Razorpay test payment: use the provider dashboard for refunds, then refresh payment status.',
+        'Online test payment: process refunds in the payment dashboard, then refresh status.',
       ),
       findsOneWidget,
     );
